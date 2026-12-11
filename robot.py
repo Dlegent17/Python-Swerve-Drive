@@ -61,10 +61,11 @@ class MyRobot(wpilib.TimedRobot):
         derivative_output = self.calculate_derivative_output(velocity_error,self.previous_error,kd,dt)
 
         self.previous_error = velocity_error
-
+        
         # Printing Method Outputs
         print(f"Desired velocity: {speed} m/s")
         print(f"Wheel Velocity: {wheel_speed} m/s")
         print(f"Velocity Error: {velocity_error} m/s")
         print(f"Porportional Output: {proportional_output}")
         print(f"Derivative Output {derivative_output}")
+        
