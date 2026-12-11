@@ -1,71 +1,78 @@
-import wpilib
 import math
+
+import wpilib
+from phoenix6 import CANBus
 from phoenix6.hardware import TalonFX
 
+import constants
+
+
 class MyRobot(wpilib.TimedRobot):
-    def robotInit(self):
+    def __init__(self):
+        super().__init__()
         self.controller = wpilib.XboxController(0)
-        self.drive_motor = TalonFX(6)
+        self.drive_motor = TalonFX(constants.SAMPLE_DRIVE_MOTOR_CAN_ID, CANBus())
+        self.previous_error = None
         print("Robot initialized successfully!")
 
-    def teleopInit(self):
+    def teleop_init(self):
         self.previous_error = None
         print("Teleop Start")
 
-    def disabledInit(self):
+    def disabled_init(self):
         print("Robot Disabled")
 
-    def calculate_wheel_velocity(self, rotor_velocity, gear_ratio, diameter):
-        wheel_velocity = (rotor_velocity/gear_ratio) * diameter * math.pi
-        return wheel_velocity
+    def calculate_wheel_velocity(self, rotor_velocity_rps, gear_ratio, wheel_diameter_m):
+        return (rotor_velocity_rps / gear_ratio) * wheel_diameter_m * math.pi
 
-    def calculate_velocity_error(self, desired_velocity, measured_velocity):
-        velocity_error = desired_velocity - measured_velocity
-        return velocity_error
+    def calculate_velocity_error(self, desired_velocity_mps, measured_velocity_mps):
+        return desired_velocity_mps - measured_velocity_mps
 
-    def calculate_proportional_output(self, velocity_error, kp):
-        proportional_output = kp*velocity_error
-        return proportional_output
+    def calculate_proportional_output(self, velocity_error_mps, kp):
+        return kp * velocity_error_mps
+
     def calculate_derivative_output(self, current_error, previous_error, kd, dt):
         if previous_error is None:
             return 0.0
-        derivative_output = (current_error-previous_error)/dt * kd
-        return derivative_output
+        return (current_error - previous_error) / dt * kd
 
-    def apply_deadband(self, y_pos,deadband):
+    def apply_deadband(self, y_pos, deadband):
         if abs(y_pos) > deadband:
             return y_pos
-        return 0
+        return 0.0
 
-    def calculate_drive_speed(self,joystick, max_speed):
-        max_speed = joystick * max_speed
-        return max_speed
+    def calculate_drive_speed(self, joystick, max_speed_mps):
+        return joystick * max_speed_mps
 
-    def teleopPeriodic(self):
-        #Constants
-        joystick_y = 0.2
-        rotor_velocity = 65.12
-        gear_ratio = 8.14
-        wheel_diameter = 0.1016
-        deadband = 0.05
-        kp = 0.2
-        kd = 0.01
-        dt = 0.02
+    def teleop_periodic(self):
+        # Fixed samples keep this calculation repeatable until sensor feedback is simulated.
+        filtered_joystick = self.apply_deadband(
+            constants.SAMPLE_JOYSTICK_Y, constants.JOYSTICK_DEADBAND
+        )
+        desired_speed_mps = self.calculate_drive_speed(
+            filtered_joystick, constants.MAX_DRIVE_SPEED_MPS
+        )
+        measured_speed_mps = self.calculate_wheel_velocity(
+            constants.SAMPLE_ROTOR_VELOCITY_RPS,
+            constants.DRIVE_GEAR_RATIO,
+            constants.WHEEL_DIAMETER_M,
+        )
+        velocity_error_mps = self.calculate_velocity_error(
+            desired_speed_mps, measured_speed_mps
+        )
+        proportional_output = self.calculate_proportional_output(
+            velocity_error_mps, constants.DRIVE_KP
+        )
+        derivative_output = self.calculate_derivative_output(
+            velocity_error_mps,
+            self.previous_error,
+            constants.DRIVE_KD,
+            constants.LOOP_PERIOD_S,
+        )
+        self.previous_error = velocity_error_mps
 
-        #Calling Methods
-        filtered_joystick = self.apply_deadband(joystick_y,deadband)
-        speed = self.calculate_drive_speed(filtered_joystick, 4)
-        wheel_speed = self.calculate_wheel_velocity(rotor_velocity, gear_ratio, wheel_diameter)
-        velocity_error = self.calculate_velocity_error(speed, wheel_speed)
-        proportional_output = self.calculate_proportional_output(velocity_error,kp)
-        derivative_output = self.calculate_derivative_output(velocity_error,self.previous_error,kd,dt)
-
-        self.previous_error = velocity_error
-        
-        # Printing Method Outputs
-        print(f"Desired velocity: {speed} m/s")
-        print(f"Wheel Velocity: {wheel_speed} m/s")
-        print(f"Velocity Error: {velocity_error} m/s")
-        print(f"Porportional Output: {proportional_output}")
-        print(f"Derivative Output {derivative_output}")
-        
+        print(f"Desired velocity: {desired_speed_mps} m/s")
+        print(f"Wheel velocity: {measured_speed_mps} m/s")
+        print(f"Velocity error: {velocity_error_mps} m/s")
+        print(f"Proportional output: {proportional_output}")
+        print(f"Derivative output: {derivative_output}")

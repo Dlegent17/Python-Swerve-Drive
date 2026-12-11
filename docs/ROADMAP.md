@@ -2,7 +2,7 @@
 
 Target: functional modular swerve drivetrain **in simulation** by January 1, 2027. Hardware deployment is outside this roadmap.
 
-1. **Baseline and architecture — current.** Inspect existing calculations, verify the development environment, and agree on file responsibilities and the first simulation approach.
+1. **2027 Systemcore environment — initial smoke test complete.** A Python 3.15 virtual environment has pinned 2027 RobotPy and Phoenix 6 preview packages. The robot started in disabled simulation before the structural cleanup. The module draft is now a standalone scaffold. Agree on device ownership, then verify teleop behavior under the 2027 APIs before adding physics. Keep hardware deployment outside this project.
 2. **One responsive drive component.** Replace fixed joystick input with simulated Xbox controller input. Proposed implementation: Phoenix 6 TalonFX simulation state plus WPILib `DCMotorSim` with a Kraken model. Give the component a command, changing velocity feedback, and a repeatable check of its response. Preserve the existing conversion and P/D work where useful, but do not assume the gains are tuned.
 3. **Reusable swerve module.** Give each instance its own drive and steering state, desired state, and measured state. Add steering angle wrapping and module state optimization. Verify two instances can respond independently before making four.
 4. **Four-module drivetrain.** Instantiate four modules with configuration kept outside the control loop. Coordinate their periodic updates and verify independent behavior.
