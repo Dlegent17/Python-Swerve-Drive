@@ -1,6 +1,16 @@
 # Progress
 
-Updated: December 10, 2026
+Updated: December 13, 2026
+
+## December 13 integration
+
+- Integrated the `origin/test` module and drivetrain structure into the working tree on `main`, keeping the 2027 dependencies. This is a code integration, not a Git merge commit; the edits remain uncommitted.
+- Combined `SwerveModule` and `Drivetrain` in `swerve_module.py`. Simulator startup constructs four independent motor/encoder modules and a gyro; configuration and gyro-zero failures raise an error.
+- Preserved the existing 8.14 educational rotor-to-wheel ratio for the sample calculation. The new branch's device IDs and current limits are simulation placeholders, as are offsets, directions, dimensions, and gains. The default simulated Phoenix CAN bus is used.
+- A timed `robotpy sim --nogui` smoke check reached robot initialization and disabled mode under simulated HAL. Three unit checks passed for independent mocked devices and their configurations, a configuration failure, and rotor-to-wheel velocity conversion. No changing feedback, motor commands, steering, or chassis motion were tested or implemented.
+- Next: build and verify one simulated drive component with changing feedback and a controller input, keeping physics separate from module configuration. Phoenix configured mechanism velocity is wheel rotations per second; raw rotor velocity must be divided by the gear ratio only once.
+
+The sections below record the previous session and may describe an earlier state.
 
 ## Current state
 

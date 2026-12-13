@@ -1,12 +1,12 @@
 # Python Swerve Drive
 
-RobotPy project for developing a modular FRC swerve drivetrain **in simulation** for the 2027 Systemcore. The current code is an educational velocity calculation, not a functioning drivetrain. See [ROADMAP.md](docs/ROADMAP.md) for the staged plan and [PROGRESS.md](docs/PROGRESS.md) for current findings.
+RobotPy project for developing a modular FRC swerve drivetrain **in simulation** for the 2027 Systemcore. The drivetrain devices are configured in simulation, but motion is not implemented. See [ROADMAP.md](docs/ROADMAP.md) for the staged plan and [PROGRESS.md](docs/PROGRESS.md) for current findings.
 
 ## Current behavior
 
-`robot.py` creates an Xbox controller and a TalonFX, but uses fixed joystick and rotor velocity numbers in `teleop_periodic`. It converts rotor rotations per second to wheel meters per second, computes velocity error and P/D terms, and prints results. It does not read controller or motor feedback, apply motor output, or model changing motion. Steering and swerve kinematics have not been implemented.
+In simulation, `robot.py` creates an Xbox controller and a drivetrain with four independently configured modules and a gyro. `teleop_periodic` still uses fixed joystick and rotor velocity numbers: it converts rotor rotations per second to wheel meters per second, computes velocity error and P/D terms, and prints results. It does not read controller or motor feedback, apply motor output, or model changing motion. Steering and swerve kinematics have not been implemented. Startup is restricted to simulation.
 
-The current CAN ID, gear ratio, wheel diameter, maximum speed, and control gains are educational or **unverified** for the intended Kraken drivetrain.
+The CAN IDs, encoder offsets and directions, current limits, gear ratio, wheel diameter, maximum speed, and control gains are educational or **unverified** for the intended drivetrain.
 
 ## Environment and simulation
 
@@ -25,17 +25,18 @@ Run local simulation with:
 & '.\.venv\Scripts\python.exe' -m robotpy sim
 ```
 
-The RobotPy CLI also offers `sim --nogui`. The 2027 packages passed `pip check`, and the robot started in disabled mode with simulated HAL and a Phoenix CAN bus. Teleop control and dynamic drivetrain motion have not been verified.
+The RobotPy CLI also offers `sim --nogui`. The robot started in disabled mode with simulated HAL, a Phoenix CAN bus, and the four-module drivetrain. Teleop control and dynamic drivetrain motion have not been verified. Run the configuration and conversion checks with `& '.\.venv\Scripts\python.exe' -m unittest discover -s tests -v`.
 
 ## Project layout
 
 - `robot.py`: robot lifecycle and current educational calculations.
-- `constants.py`: named educational sample values and four unset drive/steer CAN ID slots; hardware settings remain unverified.
-- `swerve_module.py`: looks up a module's drive/steer CAN IDs and constructs its TalonFX objects on the supplied CAN bus once IDs are configured; control behavior remains open.
+- `constants.py`: named sample values, units, and four module configurations; hardware settings remain unverified.
+- `swerve_module.py`: the drivetrain and independently configured motor/encoder modules; control and simulation physics remain open.
+- `tests/test_drivetrain.py`: checks configuration wiring, failure handling, and velocity conversion.
 - `pyproject.toml`: RobotPy and Phoenix 6 dependency declaration.
 - `simgui-ds.json`: keyboard controls for the simulation driver station.
 - `docs/PROGRESS.md` and `docs/ROADMAP.md`: current findings and prioritized milestones.
 - `AGENTS.md`: project-specific collaboration and engineering instructions.
 - `README.md`: setup and project overview.
 
-The proposed future layout adds `drivetrain.py` when module and coordination responsibilities are agreed upon. Simulation-specific behavior should have a clear boundary. The first development milestone is one drive component that responds to simulated controller input and produces changing velocity feedback, using Phoenix 6 TalonFX simulation state and WPILib `DCMotorSim` if the proposed approach is accepted. Four-module coordination and kinematics follow after that behavior is verified.
+The first development milestone is one drive component that responds to simulated controller input and produces changing velocity feedback, using Phoenix 6 TalonFX simulation state and WPILib `DCMotorSim` if that approach is accepted. Keep physics-specific behavior separate from the drivetrain classes. Four-module coordination and kinematics follow after that behavior is verified.

@@ -1,21 +1,79 @@
-"""Module motor construction; drive and steering control are not implemented."""
+"""Simulation drivetrain and independent module device configuration.
+
+The classes construct and configure devices; they do not yet command motors or
+simulate motion. All configuration values are unverified placeholders.
+"""
+
+from phoenix6 import CANBus, configs, hardware, signals
 
 import constants
-from phoenix6 import CANBus
-from phoenix6.hardware import TalonFX
+
+
+def _check_status(status, operation: str) -> None:
+    """Report a configuration failure instead of silently continuing."""
+    if not status.is_ok():
+        raise RuntimeError(f"{operation} failed: {status}")
+
+
+def _motor_direction(inverted: bool):
+    if inverted:
+        return signals.InvertedValue.CLOCKWISE_POSITIVE
+    return signals.InvertedValue.COUNTER_CLOCKWISE_POSITIVE
 
 
 class SwerveModule:
-    def __init__(self, module_number: int, can_bus: CANBus):
-        if not 0 <= module_number < len(constants.MODULE_ORDER):
-            raise ValueError("module_number must identify a configured module")
+    def __init__(self, module_constants: constants.SwerveModuleConstants, can_bus: CANBus):
+        self.constants = module_constants
+        self.drive_motor = hardware.TalonFX(module_constants.drive_can_id, can_bus)
+        self.steer_motor = hardware.TalonFX(module_constants.steer_can_id, can_bus)
+        self.encoder = hardware.CANcoder(module_constants.encoder_can_id, can_bus)
+        self._configure_encoder()
+        self._configure_drive_motor()
+        self._configure_steer_motor()
 
-        drive_motor_id = constants.DRIVE_MOTOR_CAN_IDS[module_number]
-        steer_motor_id = constants.STEER_MOTOR_CAN_IDS[module_number]
-        if drive_motor_id is None or steer_motor_id is None:
-            raise ValueError(f"CAN IDs for module {module_number} are not configured")
+    def _configure_encoder(self) -> None:
+        config = configs.CANcoderConfiguration()
+        config.magnet_sensor.magnet_offset = self.constants.encoder_offset_rotations
+        config.magnet_sensor.sensor_direction = signals.SensorDirectionValue.COUNTER_CLOCKWISE_POSITIVE
+        config.magnet_sensor.absolute_sensor_discontinuity_point = constants.ENCODER_DISCONTINUITY_ROTATIONS
+        _check_status(self.encoder.configurator.apply(config), "Configure CANcoder")
 
-        self.module_number = module_number
-        self.module_name = constants.MODULE_ORDER[module_number]
-        self.drive_motor = TalonFX(drive_motor_id, can_bus)
-        self.steer_motor = TalonFX(steer_motor_id, can_bus)
+    def _configure_drive_motor(self) -> None:
+        config = configs.TalonFXConfiguration()
+        config.motor_output.neutral_mode = signals.NeutralModeValue.BRAKE
+        config.current_limits.supply_current_limit_enable = True
+        config.current_limits.supply_current_limit = constants.DRIVE_SUPPLY_CURRENT_LIMIT_A
+        config.current_limits.stator_current_limit_enable = True
+        config.current_limits.stator_current_limit = constants.DRIVE_STATOR_CURRENT_LIMIT_A
+        # Phoenix mechanism feedback is now in wheel rotations (and rotations/s).
+        config.feedback.sensor_to_mechanism_ratio = constants.DRIVE_GEAR_RATIO
+        config.motor_output.inverted = _motor_direction(self.constants.drive_inverted)
+        _check_status(self.drive_motor.configurator.apply(config), "Configure drive motor")
+
+    def _configure_steer_motor(self) -> None:
+        config = configs.TalonFXConfiguration()
+        config.motor_output.neutral_mode = signals.NeutralModeValue.BRAKE
+        config.current_limits.supply_current_limit_enable = True
+        config.current_limits.supply_current_limit = constants.STEER_SUPPLY_CURRENT_LIMIT_A
+        config.current_limits.stator_current_limit_enable = True
+        config.current_limits.stator_current_limit = constants.STEER_STATOR_CURRENT_LIMIT_A
+        config.feedback.feedback_remote_sensor_id = self.constants.encoder_can_id
+        config.feedback.feedback_sensor_source = signals.FeedbackSensorSourceValue.REMOTE_CANCODER
+        config.closed_loop_general.continuous_wrap = True
+        config.motor_output.inverted = _motor_direction(self.constants.steer_inverted)
+        _check_status(self.steer_motor.configurator.apply(config), "Configure steer motor")
+
+
+class Drivetrain:
+    def __init__(self) -> None:
+        self.can_bus = CANBus(constants.SIM_CAN_BUS_NAME)
+        self.gyro = hardware.Pigeon2(constants.SIM_PIGEON_CAN_ID, self.can_bus)
+        self.front_left = SwerveModule(constants.FRONT_LEFT, self.can_bus)
+        self.front_right = SwerveModule(constants.FRONT_RIGHT, self.can_bus)
+        self.back_left = SwerveModule(constants.BACK_LEFT, self.can_bus)
+        self.back_right = SwerveModule(constants.BACK_RIGHT, self.can_bus)
+        _check_status(self.gyro.configurator.apply(configs.Pigeon2Configuration()), "Configure gyro")
+        self.zero_heading()
+
+    def zero_heading(self) -> None:
+        _check_status(self.gyro.set_yaw(0.0), "Zero gyro heading")  # Degrees.

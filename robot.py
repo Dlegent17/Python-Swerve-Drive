@@ -1,17 +1,17 @@
 import math
 
 import wpilib
-from phoenix6 import CANBus
-from phoenix6.hardware import TalonFX
-
+from swerve_module import Drivetrain
 import constants
 
 
 class MyRobot(wpilib.TimedRobot):
     def __init__(self):
         super().__init__()
+        if not wpilib.RobotBase.is_simulation():
+            raise RuntimeError("This project currently supports simulation only")
         self.controller = wpilib.XboxController(0)
-        self.drive_motor = TalonFX(constants.SAMPLE_DRIVE_MOTOR_CAN_ID, CANBus())
+        self.drivetrain = Drivetrain()
         self.previous_error = None
         print("Robot initialized successfully!")
 
@@ -23,6 +23,8 @@ class MyRobot(wpilib.TimedRobot):
         print("Robot Disabled")
 
     def calculate_wheel_velocity(self, rotor_velocity_rps, gear_ratio, wheel_diameter_m):
+        # Phoenix mechanism feedback is already in wheel rotations/s and must
+        # not be divided by the ratio a second time.
         return (rotor_velocity_rps / gear_ratio) * wheel_diameter_m * math.pi
 
     def calculate_velocity_error(self, desired_velocity_mps, measured_velocity_mps):
@@ -31,10 +33,10 @@ class MyRobot(wpilib.TimedRobot):
     def calculate_proportional_output(self, velocity_error_mps, kp):
         return kp * velocity_error_mps
 
-    def calculate_derivative_output(self, current_error, previous_error, kd, dt):
-        if previous_error is None:
+    def calculate_derivative_output(self, current_error_mps, previous_error_mps, kd, dt_s):
+        if previous_error_mps is None:
             return 0.0
-        return (current_error - previous_error) / dt * kd
+        return (current_error_mps - previous_error_mps) / dt_s * kd
 
     def apply_deadband(self, y_pos, deadband):
         if abs(y_pos) > deadband:
