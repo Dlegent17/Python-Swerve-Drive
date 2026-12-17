@@ -4,9 +4,10 @@ The classes construct and configure devices; they do not yet command motors or
 simulate motion. All configuration values are unverified placeholders.
 """
 
-from phoenix6 import CANBus, configs, hardware, signals
+from phoenix6 import CANBus, configs, hardware, signals, controls
 
 import constants
+import math
 
 
 def _check_status(status, operation: str) -> None:
@@ -30,7 +31,20 @@ class SwerveModule:
         self._configure_encoder()
         self._configure_drive_motor()
         self._configure_steer_motor()
+        self._drive_request = controls.DutyCycleOut(0.0)
 
+    def get_drive_velocity_mps(self) -> float:
+        wheel_rps = self.drive_motor.get_velocity().value
+        return wheel_rps * constants.WHEEL_DIAMETER_M * math.pi
+    
+    def set_drive_output(self, output: float) -> None:
+        self._drive_request.with_output(output)
+        self.drive_motor.set_control(self._drive_request)
+
+    def stop(self) -> None:
+        self._drive_request.with_output(0.0)
+        self.drive_motor.set_control(self._drive_request)
+        
     def _configure_encoder(self) -> None:
         config = configs.CANcoderConfiguration()
         config.magnet_sensor.magnet_offset = self.constants.encoder_offset_rotations

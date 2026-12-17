@@ -21,7 +21,8 @@ class MyRobot(wpilib.TimedRobot):
 
     def disabled_init(self):
         print("Robot Disabled")
-
+        self.drivetrain.front_left.stop()
+        
     def calculate_wheel_velocity(self, rotor_velocity_rps, gear_ratio, wheel_diameter_m):
         # Phoenix mechanism feedback is already in wheel rotations/s and must
         # not be divided by the ratio a second time.
@@ -49,16 +50,14 @@ class MyRobot(wpilib.TimedRobot):
     def teleop_periodic(self):
         # Fixed samples keep this calculation repeatable until sensor feedback is simulated.
         filtered_joystick = self.apply_deadband(
-            constants.SAMPLE_JOYSTICK_Y, constants.JOYSTICK_DEADBAND
+            -self.controller.get_left_y(), constants.JOYSTICK_DEADBAND
         )
         desired_speed_mps = self.calculate_drive_speed(
             filtered_joystick, constants.MAX_DRIVE_SPEED_MPS
         )
-        measured_speed_mps = self.calculate_wheel_velocity(
-            constants.SAMPLE_ROTOR_VELOCITY_RPS,
-            constants.DRIVE_GEAR_RATIO,
-            constants.WHEEL_DIAMETER_M,
-        )
+        measured_speed_mps = self.drivetrain.front_left.get_drive_velocity_mps()
+        
+        self.drivetrain.front_left.set_drive_output(filtered_joystick)
         velocity_error_mps = self.calculate_velocity_error(
             desired_speed_mps, measured_speed_mps
         )
