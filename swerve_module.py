@@ -1,17 +1,14 @@
-"""Simulation drivetrain and independent module device configuration.
+"""Simulation drivetrain with open-loop drive control and wheel feedback."""
 
-The classes construct and configure devices; they do not yet command motors or
-simulate motion. All configuration values are unverified placeholders.
-"""
+import math
 
-from phoenix6 import CANBus, configs, hardware, signals, controls
+from phoenix6 import CANBus, configs, controls, hardware, signals
 
 import constants
-import math
 
 
 def _check_status(status, operation: str) -> None:
-    """Report a configuration failure instead of silently continuing."""
+    """Report failed Phoenix configuration and control requests."""
     if not status.is_ok():
         raise RuntimeError(f"{operation} failed: {status}")
 
@@ -33,18 +30,26 @@ class SwerveModule:
         self._configure_steer_motor()
         self._drive_request = controls.DutyCycleOut(0.0)
 
-    def get_drive_velocity_mps(self) -> float:
-        wheel_rps = self.drive_motor.get_velocity().value
-        return wheel_rps * constants.WHEEL_DIAMETER_M * math.pi
-    
+    def get_drive_velocity_mps(self) -> float | None:
+        """Return wheel speed, or None if Phoenix has no valid reading."""
+        velocity = self.drive_motor.get_velocity()
+        if not velocity.status.is_ok():
+            return None
+        # Phoenix already applies the gear ratio and reports wheel rotations/s.
+        return velocity.value * math.pi * constants.WHEEL_DIAMETER_M
+
     def set_drive_output(self, output: float) -> None:
-        self._drive_request.with_output(output)
-        self.drive_motor.set_control(self._drive_request)
+        """Request a signed fraction of the available drive voltage."""
+        duty_cycle = max(-1.0, min(1.0, output)) if math.isfinite(output) else 0.0
+        request = self._drive_request.with_output(duty_cycle)
+        _check_status(
+            self.drive_motor.set_control(request),
+            f"Set drive output (CAN {self.constants.drive_can_id})",
+        )
 
     def stop(self) -> None:
-        self._drive_request.with_output(0.0)
-        self.drive_motor.set_control(self._drive_request)
-        
+        self.set_drive_output(0.0)
+
     def _configure_encoder(self) -> None:
         config = configs.CANcoderConfiguration()
         config.magnet_sensor.magnet_offset = self.constants.encoder_offset_rotations

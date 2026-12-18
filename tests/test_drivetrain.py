@@ -13,6 +13,7 @@ def simulated_device():
     device = MagicMock()
     device.configurator.apply.return_value = StatusCode.OK
     device.set_yaw.return_value = StatusCode.OK
+    device.set_control.return_value = StatusCode.OK
     return device
 
 
@@ -53,6 +54,76 @@ class DrivetrainTests(unittest.TestCase):
     def test_rotor_velocity_converts_to_meters_per_second(self):
         speed_mps = MyRobot.calculate_wheel_velocity(None, 65.12, 8.14, 0.1016)
         self.assertAlmostEqual(speed_mps, 8 * math.pi * 0.1016)
+
+
+class DriveControlTests(unittest.TestCase):
+    def setUp(self):
+        with (
+            patch("swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device()),
+            patch("swerve_module.hardware.CANcoder", side_effect=lambda *args: simulated_device()),
+        ):
+            self.module = SwerveModule(constants.FRONT_LEFT, "simulated bus")
+        self.motor = self.module.drive_motor
+
+    def test_wheel_feedback_is_already_geared(self):
+        signal = self.motor.get_velocity.return_value
+        signal.status = StatusCode.OK
+        signal.value = -8.0
+        self.assertAlmostEqual(
+            self.module.get_drive_velocity_mps(), -8.0 * math.pi * constants.WHEEL_DIAMETER_M
+        )
+        signal.status = StatusCode.ECU_IS_NOT_PRESENT
+        self.assertIsNone(self.module.get_drive_velocity_mps())
+
+    def test_duty_cycle_limits_and_failed_stop(self):
+        for requested, expected in [(2.0, 1.0), (-2.0, -1.0), (float("nan"), 0.0)]:
+            with self.subTest(requested=requested):
+                self.module.set_drive_output(requested)
+                self.assertEqual(self.motor.set_control.call_args.args[0].output, expected)
+
+        self.motor.set_control.return_value = StatusCode.ECU_IS_NOT_PRESENT
+        with self.assertRaisesRegex(RuntimeError, "Set drive output .*CAN 11.*failed"):
+            self.module.stop()
+
+    @patch("robot.Drivetrain")
+    @patch("robot.wpilib.XboxController")
+    def test_front_left_tracks_live_input_and_stops(self, controller, drivetrain):
+        drivetrain.return_value.front_left = self.module
+        stick = controller.return_value
+        stick.is_connected.return_value = True
+        self.motor.get_velocity.return_value.status = StatusCode.OK
+        self.motor.get_velocity.return_value.value = 0.0
+        robot = MyRobot()
+        robot.teleop_init()
+
+        # Phoenix reuses a mutable request. Record each value when the motor receives it.
+        outputs = []
+
+        def record(request):
+            outputs.append(request.output)
+            return StatusCode.OK
+
+        self.motor.set_control.side_effect = record
+        for y in (-0.6, -0.05, 0.05, 0.06, 0.7):
+            stick.get_left_y.return_value = y
+            robot.teleop_periodic()
+        self.assertEqual(outputs, [0.6, 0.0, 0.0, -0.06, -0.7])
+
+        stick.is_connected.return_value = False
+        robot.teleop_periodic()
+        self.assertEqual(outputs[-1], 0.0)
+        stick.is_connected.return_value = True
+        robot.teleop_periodic()
+        robot.teleop_exit()
+        self.assertEqual(outputs[-2:], [-0.7, 0.0])
+
+        robot.teleop_init()
+        robot.teleop_periodic()
+        robot.disabled_init()
+        self.assertEqual(outputs[-2:], [-0.7, 0.0])
+        self.module.steer_motor.set_control.assert_not_called()
+        for other in (robot.drivetrain.front_right, robot.drivetrain.back_left, robot.drivetrain.back_right):
+            self.assertEqual(other.mock_calls, [])
 
 
 if __name__ == "__main__":

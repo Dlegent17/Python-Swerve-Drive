@@ -1,9 +1,12 @@
 import math
+import time
 
 import wpilib
-from swerve_module import Drivetrain
-import constants
 
+import ntcore
+import constants
+from swerve_module import Drivetrain
+from drive_sim import DriveMotorSim
 
 class MyRobot(wpilib.TimedRobot):
     def __init__(self):
@@ -11,21 +14,35 @@ class MyRobot(wpilib.TimedRobot):
         if not wpilib.RobotBase.is_simulation():
             raise RuntimeError("This project currently supports simulation only")
         self.controller = wpilib.XboxController(0)
-        self.drivetrain = Drivetrain()
+        # Use our 5% deadband once, without the controller's default filtering.
+        self.controller.set_left_y_deadband(0.0)
         self.previous_error = None
         print("Robot initialized successfully!")
+        self.drivetrain = Drivetrain()
+        self.front_left_sim = DriveMotorSim(self.drivetrain.front_left.drive_motor)
 
+        drive_table = ntcore.NetworkTableInstance.get_default().get_table("Drive")
+        self._joystick_pub = drive_table.get_double_topic("Joystick Input").publish()
+        self._desired_vel_pub = drive_table.get_double_topic("Desired Velocity (m/s)").publish()
+        self._measured_vel_pub = drive_table.get_double_topic("Measured Velocity (m/s)").publish()
+        
+    def simulation_periodic(self):
+        self.front_left_sim.update(constants.LOOP_PERIOD_S)
+    
     def teleop_init(self):
         self.previous_error = None
+        self._next_report_s = 0.0
         print("Teleop Start")
 
-    def disabled_init(self):
-        print("Robot Disabled")
+    def teleop_exit(self):
         self.drivetrain.front_left.stop()
-        
+
+    def disabled_init(self):
+        self.drivetrain.front_left.stop()
+        print("Robot Disabled")
+
     def calculate_wheel_velocity(self, rotor_velocity_rps, gear_ratio, wheel_diameter_m):
-        # Phoenix mechanism feedback is already in wheel rotations/s and must
-        # not be divided by the ratio a second time.
+        """Convert raw rotor speed only. Phoenix wheel feedback is already geared."""
         return (rotor_velocity_rps / gear_ratio) * wheel_diameter_m * math.pi
 
     def calculate_velocity_error(self, desired_velocity_mps, measured_velocity_mps):
@@ -44,20 +61,36 @@ class MyRobot(wpilib.TimedRobot):
             return y_pos
         return 0.0
 
+    def robot_periodic(self):
+        measured_speed_mps = self.drivetrain.front_left.get_drive_velocity_mps()
+        if measured_speed_mps is not None:
+            self._measured_vel_pub.set(measured_speed_mps)
+        
     def calculate_drive_speed(self, joystick, max_speed_mps):
         return joystick * max_speed_mps
 
     def teleop_periodic(self):
-        # Fixed samples keep this calculation repeatable until sensor feedback is simulated.
-        filtered_joystick = self.apply_deadband(
-            -self.controller.get_left_y(), constants.JOYSTICK_DEADBAND
-        )
-        desired_speed_mps = self.calculate_drive_speed(
-            filtered_joystick, constants.MAX_DRIVE_SPEED_MPS
-        )
-        measured_speed_mps = self.drivetrain.front_left.get_drive_velocity_mps()
+        # Forward on the left stick is negative Y. A disconnected controller means stop.
+        forward = -self.controller.get_left_y() if self.controller.is_connected() else 0.0
+        output = self.apply_deadband(forward, constants.JOYSTICK_DEADBAND)
+        module = self.drivetrain.front_left
+        module.set_drive_output(output)
+
+        measured_speed_mps = module.get_drive_velocity_mps()
+        now = time.monotonic()
+        report = now >= self._next_report_s
+        if report:
+            self._next_report_s = now + constants.DRIVE_REPORT_PERIOD_S
+        if measured_speed_mps is None:
+            self.previous_error = None
+            if report:
+                print(f"Front left: request={output:+.0%}, wheel speed unavailable")
+            return
         
-        self.drivetrain.front_left.set_drive_output(filtered_joystick)
+        
+        
+        # The speed reference and P/D terms are for comparison only.
+        desired_speed_mps = self.calculate_drive_speed(output, constants.MAX_DRIVE_SPEED_MPS)
         velocity_error_mps = self.calculate_velocity_error(
             desired_speed_mps, measured_speed_mps
         )
@@ -72,8 +105,13 @@ class MyRobot(wpilib.TimedRobot):
         )
         self.previous_error = velocity_error_mps
 
-        print(f"Desired velocity: {desired_speed_mps} m/s")
-        print(f"Wheel velocity: {measured_speed_mps} m/s")
-        print(f"Velocity error: {velocity_error_mps} m/s")
-        print(f"Proportional output: {proportional_output}")
-        print(f"Derivative output: {derivative_output}")
+        self._joystick_pub.set(output)
+        self._desired_vel_pub.set(desired_speed_mps)
+        self._measured_vel_pub.set(measured_speed_mps)
+        
+        # if report:
+        #     print(
+        #         f"Front left: request={output:+.0%}, wheel={measured_speed_mps:+.2f} m/s, "
+        #         f"reference={desired_speed_mps:+.2f} m/s, error={velocity_error_mps:+.2f} m/s, "
+        #         f"P={proportional_output:+.3f}, D={derivative_output:+.3f}"
+        #     )

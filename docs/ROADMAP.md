@@ -2,8 +2,8 @@
 
 Target: functional modular swerve drivetrain **in simulation** by January 1, 2027. Hardware deployment is outside this roadmap.
 
-1. **2027 Systemcore environment and device scaffold — initial smoke test complete.** Python 3.15 uses pinned 2027 RobotPy and Phoenix preview packages. The robot starts four separately configured modules and a gyro in disabled simulation. Teleop and physics remain unverified. Keep hardware deployment outside this project.
-2. **One responsive drive component.** Replace fixed joystick input with simulated Xbox controller input. Proposed implementation: Phoenix 6 TalonFX simulation state plus WPILib `DCMotorSim` with a Kraken model. Give the component a command, changing velocity feedback, and a repeatable check of its response. Preserve the existing conversion and P/D work where useful, but do not assume the gains are tuned.
+1. **2027 Systemcore environment and device setup.** The pinned RobotPy and Phoenix previews start in disabled simulation with four modules and a gyro. Hardware deployment is outside this project.
+2. **One responsive drive component (in progress).** The front-left motor receives live stick commands and reads Phoenix wheel speed. Simulated input and injected velocity were checked separately. Next, use a separate physics model (proposed WPILib `DCMotorSim` with a Kraken model) to turn applied voltage into rotor position and velocity. Verify acceleration, release, reversal and disabling without injecting a fixed speed.
 3. **Reusable swerve module.** Give each instance its own drive and steering state, desired state, and measured state. Add steering angle wrapping and module state optimization. Verify two instances can respond independently before making four.
 4. **Four-module drivetrain.** Four modules are instantiated with configuration outside the control loop. Coordinate their periodic updates and verify independent simulated motion.
 5. **Swerve kinematics and chassis motion.** Use RobotPy/WPILib math utilities to turn chassis speed commands into module states. Test forward, strafe, and rotation commands in simulation.

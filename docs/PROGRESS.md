@@ -1,6 +1,16 @@
 # Progress
 
-Updated: December 13, 2026
+Updated: December 17, 2026
+
+## December 17 controller integration
+
+- Updated local main to `bced5c2`. GitHub merged `test1` in PR #1. The older `test` branch's module and gyro setup was already incorporated in `b316a94`. Kept the pinned 2027 environment, simulation guard and 8.14 ratio.
+- Moved the local joystick experiment out of constants. The old `getY` call failed at import. Teleop now reads the controller every cycle with one 5% deadband and commands the front-left drive only. A disconnected controller, teleop exit or disable requests zero. Failed commands identify the motor. Unavailable velocity skips the educational P/D calculation.
+- All six unit tests passed. In a separate simulator check, programmatically supplied stick input changed the sign of the voltage. A 4% input requested zero and a 6% input got through. Disabled voltage settled to zero. Injecting 65.12 rotor turns/s yielded about 2.55 m/s at the wheel.
+- Headless startup reached disabled mode. Both the prior and current versions showed occasional 20 ms loop overruns in the simulation phase during startup. Timing remains worth watching.
+- Next, connect applied voltage to changing rotor feedback in a separate motor model. The test supplied speed directly. Motion under load and a physical controller have not been tested.
+
+The sections below are historical notes.
 
 ## December 13 integration
 
@@ -56,3 +66,10 @@ The sections below record the previous session and may describe an earlier state
 
 - Decide what inputs and state each module should expose, then agree on where devices and gyro belong. After that, wire a controller input to one drive component with changing simulated feedback.
 - Discuss the module's state and units, the motor simulation boundary, and when to introduce steering and kinematics. The user's best independent implementation task is the single module's state update or control calculation after its inputs and outputs are agreed upon.
+
+## Learning discussion: next simulation step
+
+- Reviewed the four configured modules, shared gyro, initialization failure checks, and distinction between rotor and wheel velocity. No drivetrain code was changed during this discussion.
+- Proposed next milestone: connect simulated Xbox input to the existing front-left drive motor with simple open-loop output, then use a separate simulation model (potentially WPILib DCMotorSim and Phoenix simulation state) to provide changing velocity feedback. Inspect the installed APIs and discuss the design before implementing.
+- Verify input changes motor feedback, zero input slows it, opposite input reverses it, and disabled mode stops the motor command. These are goals, not completed checks. Keep the 8.14 rotor-to-wheel ratio and mechanism feedback units clear.
+- The user prefers the lightweight PowerShell Codex interface and beginner-friendly explanations in small steps; preserve their role as primary developer.

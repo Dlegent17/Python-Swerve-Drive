@@ -4,7 +4,11 @@ RobotPy project for developing a modular FRC swerve drivetrain **in simulation**
 
 ## Current behavior
 
-In simulation, `robot.py` creates an Xbox controller and a drivetrain with four independently configured modules and a gyro. `teleop_periodic` still uses fixed joystick and rotor velocity numbers: it converts rotor rotations per second to wheel meters per second, computes velocity error and P/D terms, and prints results. It does not read controller or motor feedback, apply motor output, or model changing motion. Steering and swerve kinematics have not been implemented. Startup is restricted to simulation.
+In simulated teleop, the left stick on controller port 0 commands only the front-left drive motor (CAN ID 11). Forward is positive. The center 5% of stick travel requests zero. Disconnecting the controller, leaving teleop or disabling the robot clears the request.
+
+The drive runs open loop. For example, a 50% request asks for half the available voltage before controller limits. The printed speed reference, error and P/D terms are for comparison only. Phoenix reports wheel rotations per second with the 8.14 gear ratio already applied. The code multiplies by wheel circumference to report m/s.
+
+**How to check it:** Enable teleop in the simulator and move the stick forward, release it and pull back. Look for positive, zero and negative requests. Wheel speed can stay at zero until a motor model updates the simulated rotor. An unavailable reading is marked separately. Steering and chassis motion are still open.
 
 The CAN IDs, encoder offsets and directions, current limits, gear ratio, wheel diameter, maximum speed, and control gains are educational or **unverified** for the intended drivetrain.
 
@@ -25,18 +29,18 @@ Run local simulation with:
 & '.\.venv\Scripts\python.exe' -m robotpy sim
 ```
 
-The RobotPy CLI also offers `sim --nogui`. The robot started in disabled mode with simulated HAL, a Phoenix CAN bus, and the four-module drivetrain. Teleop control and dynamic drivetrain motion have not been verified. Run the configuration and conversion checks with `& '.\.venv\Scripts\python.exe' -m unittest discover -s tests -v`.
+The RobotPy CLI also offers `sim --nogui` for a startup check. See [the progress notes](docs/PROGRESS.md) for the controller and feedback checks. Run the tests with `& '.\.venv\Scripts\python.exe' -m unittest discover -s tests -v`.
 
 ## Project layout
 
-- `robot.py`: robot lifecycle and current educational calculations.
-- `constants.py`: named sample values, units, and four module configurations; hardware settings remain unverified.
-- `swerve_module.py`: the drivetrain and independently configured motor/encoder modules; control and simulation physics remain open.
-- `tests/test_drivetrain.py`: checks configuration wiring, failure handling, and velocity conversion.
+- `robot.py`: controller input, mode transitions and educational P/D calculations.
+- `constants.py`: named settings, units and four module configurations; hardware settings remain unverified.
+- `swerve_module.py`: device configuration, drive requests and wheel feedback.
+- `tests/test_drivetrain.py`: checks configuration, input, stop behavior, failures and speed conversion.
 - `pyproject.toml`: RobotPy and Phoenix 6 dependency declaration.
 - `simgui-ds.json`: keyboard controls for the simulation driver station.
 - `docs/PROGRESS.md` and `docs/ROADMAP.md`: current findings and prioritized milestones.
 - `AGENTS.md`: project-specific collaboration and engineering instructions.
 - `README.md`: setup and project overview.
 
-The first development milestone is one drive component that responds to simulated controller input and produces changing velocity feedback, using Phoenix 6 TalonFX simulation state and WPILib `DCMotorSim` if that approach is accepted. Keep physics-specific behavior separate from the drivetrain classes. Four-module coordination and kinematics follow after that behavior is verified.
+Next, connect the existing front-left motor to a separate physics model so its applied voltage produces changing rotor feedback. Verify this one wheel before adding steering or coordinating all four.

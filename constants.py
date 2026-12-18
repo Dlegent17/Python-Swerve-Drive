@@ -33,10 +33,9 @@ STEER_SUPPLY_CURRENT_LIMIT_A = 20.0
 STEER_STATOR_CURRENT_LIMIT_A = 40.0
 ENCODER_DISCONTINUITY_ROTATIONS = 0.5
 
-# Fixed sample inputs and educational gains for the current calculation only.
-SAMPLE_JOYSTICK_Y = 0.2  # Dimensionless, in the range -1 to 1.
-SAMPLE_ROTOR_VELOCITY_RPS = 65.12  # Motor rotor rotations per second.
+# Live controller input is read in robot.py on every teleop cycle.
 JOYSTICK_DEADBAND = 0.05
+DRIVE_REPORT_PERIOD_S = 0.2
 # Coefficients for printed educational P/D terms, not verified motor commands.
 DRIVE_KP = 0.2
 DRIVE_KD = 0.01
