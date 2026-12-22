@@ -1,16 +1,16 @@
 # Python Swerve Drive
 
-RobotPy project for developing a modular FRC swerve drivetrain **in simulation** for the 2027 Systemcore. The drivetrain devices are configured in simulation, but motion is not implemented. See [ROADMAP.md](docs/ROADMAP.md) for the staged plan and [PROGRESS.md](docs/PROGRESS.md) for current findings.
+RobotPy simulation project for a four-module swerve drivetrain targeting the 2027 Systemcore. All four modules are configured. The front-left module has working drive and steering physics.
 
-## Current behavior
+## Testing the front-left module
 
-In simulated teleop, the left stick on controller port 0 commands only the front-left drive motor (CAN ID 11). Forward is positive. The center 5% of stick travel requests zero. Disconnecting the controller, leaving teleop or disabling the robot clears the request.
+1. Run the simulator from the project directory using the command below. Select **Teleoperated** and **Enable** in the simulated Driver Station.
+2. The saved simulator layout assigns **Keyboard 0** to joystick port 0. Use **W/S** for forward/reverse and **A/D** for counterclockwise/clockwise steering. To use a physical Xbox controller, assign it to joystick port 0 and use the left stick. The center 5% of each axis is a deadband.
+3. Watch `Drive/Measured Velocity (m/s)` in NetworkTables. Drive input requests a fraction of the supply voltage. Positive and negative input should give positive and negative measured speed.
+4. Watch `Steer/Target Angle (deg)`, `Steer/Measured Angle (deg)` and `Steer/Angle Error (deg)`. Full sideways input changes the target by 90 degrees per second. Centering the stick holds the target while the CANcoder catches up. The absolute encoder wraps at half a turn, so use the wrapped error to compare angles near 180 degrees.
+5. Disable the robot or disconnect the controller. Drive requests zero, steering goes neutral and the target displays NaN. On enable or reconnection the target starts at the measured angle.
 
-The drive runs open loop. For example, a 50% request asks for half the available voltage before controller limits. The printed speed reference, error and P/D terms are for comparison only. Phoenix reports wheel rotations per second with the 8.14 gear ratio already applied. The code multiplies by wheel circumference to report m/s.
-
-**How to check it:** Enable teleop in the simulator and move the stick forward, release it and pull back. Look for positive, zero and negative requests. Wheel speed can stay at zero until a motor model updates the simulated rotor. An unavailable reading is marked separately. Steering and chassis motion are still open.
-
-The CAN IDs, encoder offsets and directions, current limits, gear ratio, wheel diameter, maximum speed, and control gains are educational or **unverified** for the intended drivetrain.
+The wheel speed reference uses the project's educational 4 m/s maximum. The drive physics use the 8.14 rotor-to-wheel ratio. Hardware settings and dimensions are unverified. Chassis motion and coordinated control are future milestones.
 
 ## Environment and simulation
 
@@ -33,14 +33,9 @@ The RobotPy CLI also offers `sim --nogui` for a startup check. See [the progress
 
 ## Project layout
 
-- `robot.py`: controller input, mode transitions and educational P/D calculations.
-- `constants.py`: named settings, units and four module configurations; hardware settings remain unverified.
-- `swerve_module.py`: device configuration, drive requests and wheel feedback.
-- `tests/test_drivetrain.py`: checks configuration, input, stop behavior, failures and speed conversion.
-- `pyproject.toml`: RobotPy and Phoenix 6 dependency declaration.
-- `simgui-ds.json`: keyboard controls for the simulation driver station.
-- `docs/PROGRESS.md` and `docs/ROADMAP.md`: current findings and prioritized milestones.
-- `AGENTS.md`: project-specific collaboration and engineering instructions.
-- `README.md`: setup and project overview.
-
-Next, connect the existing front-left motor to a separate physics model so its applied voltage produces changing rotor feedback. Verify this one wheel before adding steering or coordinating all four.
+- `robot.py` reads the controller, handles mode changes and publishes feedback.
+- `swerve_module.py` configures the modules and sends drive and steering requests.
+- `module_sim.py` advances one module's `drive_sim.py` and `steer_sim.py` physics models.
+- `constants.py` holds settings and device IDs. `simgui-ds.json` stores the keyboard layout.
+- `tests/` covers configuration, commands, failures and a front-left simulation with changing controller input.
+- [Roadmap](docs/ROADMAP.md) and [progress notes](docs/PROGRESS.md) track the remaining milestones.

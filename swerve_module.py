@@ -29,6 +29,8 @@ class SwerveModule:
         self._configure_drive_motor()
         self._configure_steer_motor()
         self._drive_request = controls.DutyCycleOut(0.0)
+        self._steer_request = controls.PositionVoltage(0.0)
+        self._neutral_request = controls.NeutralOut()
 
     def get_drive_velocity_mps(self) -> float | None:
         """Return wheel speed, or None if Phoenix has no valid reading."""
@@ -48,7 +50,13 @@ class SwerveModule:
         )
 
     def stop(self) -> None:
-        self.set_drive_output(0.0)
+        try:
+            self.set_drive_output(0.0)
+        finally:
+            _check_status(
+                self.steer_motor.set_control(self._neutral_request),
+                f"Neutral steering (CAN {self.constants.steer_can_id})",
+            )
 
     def _configure_encoder(self) -> None:
         config = configs.CANcoderConfiguration()
@@ -80,7 +88,19 @@ class SwerveModule:
         config.feedback.feedback_sensor_source = signals.FeedbackSensorSourceValue.REMOTE_CANCODER
         config.closed_loop_general.continuous_wrap = True
         config.motor_output.inverted = _motor_direction(self.constants.steer_inverted)
+        config.slot0.k_p = constants.STEER_KP
         _check_status(self.steer_motor.configurator.apply(config), "Configure steer motor")
+
+    def set_steer_angle_turns(self, target_turns: float) -> None:
+        request = self._steer_request.with_position(target_turns)
+        _check_status(
+            self.steer_motor.set_control(request),
+            f"Set steering angle (CAN {self.constants.steer_can_id})",
+        )
+
+    def get_steer_angle_turns(self) -> float | None:
+        position = self.encoder.get_absolute_position()
+        return position.value if position.status.is_ok() else None
 
 
 class Drivetrain:

@@ -1,6 +1,29 @@
 # Progress
 
-Updated: December 17, 2026
+## December 21, 2026 — front-left module milestone complete
+
+The team enabled teleop with Keyboard 0 on port 0 and confirmed that the front-left module responded to keyboard input and showed feedback in NetworkTables. The recording shows the drive and steering input axes changing. The operator separately confirmed the wheel speed and steering feedback in NetworkTables.
+
+The automated front-left test also covers forward and reverse drive, steering input in both directions, holding the target after release, and neutral motor outputs on disable.
+
+### Two front modules tested independently
+
+The new simulation test creates two instances of `ModuleSim` on the same CAN bus. It commands front-left to drive forward and steer to +90 degrees while front-right stays neutral, then resets both and commands front-right to reverse and steer to -90 degrees while front-left stays neutral. During each command the test checks the idle corner's wheel speed and CANcoder angle every cycle. Both cases passed in the nine-test suite.
+
+To repeat just this check, run the following from the project folder.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_module_independence.py -v
+```
+
+Keyboard teleop still operates the front-left module. The next steering test will command +179 degrees and then -179 degrees and measure how far the module turns across that boundary.
+
+## Earlier front-left integration
+
+- Connected the existing drive and steering physics to the same 20 ms simulation callback. Drive feedback and steering commands run independently.
+- Checked controller disconnect, mode exit, steering neutral status and target initialization from the CANcoder. NetworkTables shows wheel speed, the steering target, measured angle and wrapped error. A neutral steering request clears the target.
+- The headless integration test supplies Xbox axes to the simulated Driver Station and runs the normal robot callbacks. It checks forward and reverse wheel speed, both steering input directions, angle hold on release and zero applied voltage on disable. The seven unit tests and this integration test passed using the pinned preview environment.
+- Some simulator runs report a 20 ms loop overrun. These checks establish functional behavior in desktop simulation. The December 21 entry above records the follow-up two-module test.
 
 ## December 17 controller integration
 

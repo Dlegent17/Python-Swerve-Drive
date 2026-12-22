@@ -1,8 +1,10 @@
 import math
 import unittest
+
+import ntcore
 from unittest.mock import MagicMock, patch
 
-from phoenix6 import StatusCode, signals
+from phoenix6 import StatusCode, controls, signals
 
 import constants
 from robot import MyRobot
@@ -84,45 +86,77 @@ class DriveControlTests(unittest.TestCase):
         self.motor.set_control.return_value = StatusCode.ECU_IS_NOT_PRESENT
         with self.assertRaisesRegex(RuntimeError, "Set drive output .*CAN 11.*failed"):
             self.module.stop()
+        self.assertIsInstance(self.module.steer_motor.set_control.call_args.args[0], controls.NeutralOut)
 
+    def test_failed_steering_neutral_is_reported(self):
+        self.module.steer_motor.set_control.return_value = StatusCode.ECU_IS_NOT_PRESENT
+        with self.assertRaisesRegex(RuntimeError, "Neutral steering .*CAN 12.*failed"):
+            self.module.stop()
+        self.assertEqual(self.motor.set_control.call_args.args[0].output, 0.0)
+
+    @patch("robot.ModuleSim")
     @patch("robot.Drivetrain")
     @patch("robot.wpilib.XboxController")
-    def test_front_left_tracks_live_input_and_stops(self, controller, drivetrain):
+    def test_front_left_tracks_live_input_and_stops(self, controller, drivetrain, sim):
         drivetrain.return_value.front_left = self.module
         stick = controller.return_value
         stick.is_connected.return_value = True
-        self.motor.get_velocity.return_value.status = StatusCode.OK
-        self.motor.get_velocity.return_value.value = 0.0
+        stick.get_left_x.return_value = 0.0
+        angle = self.module.encoder.get_absolute_position.return_value
+        angle.status = StatusCode.OK
+        angle.value = 0.125
         robot = MyRobot()
         robot.teleop_init()
 
-        # Phoenix reuses a mutable request. Record each value when the motor receives it.
-        outputs = []
+        for y, expected in [(-0.6, 0.6), (-0.05, 0.0), (0.05, 0.0), (0.06, -0.06), (0.7, -0.7)]:
+            with self.subTest(y=y):
+                stick.get_left_y.return_value = y
+                robot.teleop_periodic()
+                self.assertEqual(self.motor.set_control.call_args.args[0].output, expected)
 
-        def record(request):
-            outputs.append(request.output)
-            return StatusCode.OK
+        steer_control = self.module.steer_motor.set_control
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125)
+        # Steering keeps working while drive telemetry is unavailable.
+        self.motor.get_velocity.return_value.status = StatusCode.ECU_IS_NOT_PRESENT
+        stick.get_left_x.return_value = -1.0
+        robot.teleop_periodic()
+        step = constants.STEER_RATE_TURNS_PER_SEC * constants.LOOP_PERIOD_S
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step)
+        stick.get_left_x.return_value = 0.03
+        robot.teleop_periodic()
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step)
 
-        self.motor.set_control.side_effect = record
-        for y in (-0.6, -0.05, 0.05, 0.06, 0.7):
-            stick.get_left_y.return_value = y
-            robot.teleop_periodic()
-        self.assertEqual(outputs, [0.6, 0.0, 0.0, -0.06, -0.7])
+        def assert_stopped():
+            self.assertEqual(self.motor.set_control.call_args.args[0].output, 0.0)
+            self.assertIsInstance(steer_control.call_args.args[0], controls.NeutralOut)
 
         stick.is_connected.return_value = False
         robot.teleop_periodic()
-        self.assertEqual(outputs[-1], 0.0)
+        assert_stopped()
         stick.is_connected.return_value = True
+        angle.value = -0.25
         robot.teleop_periodic()
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, -0.25)
         robot.teleop_exit()
-        self.assertEqual(outputs[-2:], [-0.7, 0.0])
-
+        assert_stopped()
         robot.teleop_init()
         robot.teleop_periodic()
         robot.disabled_init()
-        self.assertEqual(outputs[-2:], [-0.7, 0.0])
-        self.module.steer_motor.set_control.assert_not_called()
-        for other in (robot.drivetrain.front_right, robot.drivetrain.back_left, robot.drivetrain.back_right):
+        assert_stopped()
+        # A +179-degree target and a -179-degree sensor reading are two degrees apart.
+        robot.steer_target_turns = 179 / 360
+        angle.value = -179 / 360
+        steer_table = ntcore.NetworkTableInstance.get_default().get_table("Steer")
+        error = steer_table.get_double_topic("Angle Error (deg)").subscribe(math.nan)
+        robot.robot_periodic()
+        self.assertAlmostEqual(error.get(), -2.0)
+        angle.status = StatusCode.ECU_IS_NOT_PRESENT
+        robot.robot_periodic()
+        self.assertTrue(math.isnan(error.get()))
+        robot.simulation_periodic()
+        sim.assert_called_once_with(self.module)
+        sim.return_value.update.assert_called_once_with(constants.LOOP_PERIOD_S)
+        for other in (drivetrain.return_value.front_right, drivetrain.return_value.back_left, drivetrain.return_value.back_right):
             self.assertEqual(other.mock_calls, [])
 
 

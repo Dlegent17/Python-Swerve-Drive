@@ -6,6 +6,8 @@ from dataclasses import dataclass
 # An empty CAN bus name selects the default Phoenix bus in simulation.
 SIM_CAN_BUS_NAME = ""
 SIM_PIGEON_CAN_ID = 1
+STEER_KP = 24.0
+STEER_RATE_TURNS_PER_SEC = 0.25
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,8 @@ BACK_RIGHT = SwerveModuleConstants(41, 42, 43)
 # Motor rotor rotations per wheel rotation, not a physical specification.
 DRIVE_GEAR_RATIO = 8.14
 WHEEL_DIAMETER_M = 0.1016
+STEER_GEAR_RATIO = 12.0
+STEER_INERTIA_KG_M2 = 0.01
 MAX_DRIVE_SPEED_MPS = 4.0
 DRIVE_SUPPLY_CURRENT_LIMIT_A = 40.0
 DRIVE_STATOR_CURRENT_LIMIT_A = 60.0
@@ -35,8 +39,7 @@ ENCODER_DISCONTINUITY_ROTATIONS = 0.5
 
 # Live controller input is read in robot.py on every teleop cycle.
 JOYSTICK_DEADBAND = 0.05
-DRIVE_REPORT_PERIOD_S = 0.2
-# Coefficients for printed educational P/D terms, not verified motor commands.
+# Example gains for the educational P/D calculations.
 DRIVE_KP = 0.2
 DRIVE_KD = 0.01
 LOOP_PERIOD_S = 0.02
