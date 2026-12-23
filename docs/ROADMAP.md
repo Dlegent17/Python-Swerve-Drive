@@ -10,4 +10,4 @@ Target: functional modular swerve drivetrain **in simulation** by January 1, 202
 6. **Field-relative control and position.** Add simulated heading, gyro feedback, and odometry after robot-relative motion works.
 7. **Validation and cleanup.** Test interactions, inspect simulation traces, refine control, document limitations, and review maintainability. Treat all physical dimensions and hardware settings as unverified until separately checked.
 
-Current file responsibilities: `robot.py` handles lifecycle and input; `constants.py` holds named configuration with units; `swerve_module.py` contains both the module and drivetrain classes. `module_sim.py` pairs the drive and steering physics for one module.
+The [project layout](../README.md#project-layout) lists the control, configuration and simulation packages.

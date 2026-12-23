@@ -50,6 +50,7 @@ Temporary Items
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+!.vscode/settings.json
 
 ### Windows ###
 # Windows thumbnail cache files

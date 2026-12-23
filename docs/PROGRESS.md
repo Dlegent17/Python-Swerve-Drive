@@ -1,5 +1,9 @@
 # Progress
 
+## Project organization
+
+Moved configuration to `config/`, swerve control and kinematics to `subsystems/swerve/`, physics to `simulation/`, and team guides to `docs/guides/`. The root `robot.py` is the simulator entry point. Earlier notes and guides use the previous paths.
+
 ## Cardinal angle snapping
 
 - Manual steering snaps once when horizontal input returns to center within 12 degrees of a quarter-turn heading. Holding the stick still turns through every heading.

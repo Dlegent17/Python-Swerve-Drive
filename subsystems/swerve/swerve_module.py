@@ -5,7 +5,7 @@ import math
 from phoenix6 import CANBus, configs, controls, hardware, signals
 from wpimath import Rotation2d, SwerveModuleVelocity
 
-import constants
+from config import constants
 
 
 def _check_status(status, operation: str) -> None:
@@ -131,18 +131,3 @@ class SwerveModule:
     def get_steer_angle_turns(self) -> float | None:
         position = self.encoder.get_absolute_position()
         return position.value if position.status.is_ok() else None
-
-
-class Drivetrain:
-    def __init__(self) -> None:
-        self.can_bus = CANBus(constants.SIM_CAN_BUS_NAME)
-        self.gyro = hardware.Pigeon2(constants.SIM_PIGEON_CAN_ID, self.can_bus)
-        self.front_left = SwerveModule(constants.FRONT_LEFT, self.can_bus)
-        self.front_right = SwerveModule(constants.FRONT_RIGHT, self.can_bus)
-        self.back_left = SwerveModule(constants.BACK_LEFT, self.can_bus)
-        self.back_right = SwerveModule(constants.BACK_RIGHT, self.can_bus)
-        _check_status(self.gyro.configurator.apply(configs.Pigeon2Configuration()), "Configure gyro")
-        self.zero_heading()
-
-    def zero_heading(self) -> None:
-        _check_status(self.gyro.set_yaw(0.0), "Zero gyro heading")  # Degrees.

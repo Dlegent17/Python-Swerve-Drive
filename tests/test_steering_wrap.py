@@ -6,9 +6,9 @@ import unittest
 from phoenix6 import CANBus
 from wpilib.simulation import DriverStationSim
 
-import constants
-from module_sim import ModuleSim
-from swerve_module import SwerveModule
+from config import constants
+from simulation.module_sim import ModuleSim
+from subsystems.swerve.swerve_module import SwerveModule
 
 
 class SteeringWrapTests(unittest.TestCase):

@@ -3,10 +3,10 @@ import math
 import ntcore
 import wpilib
 
-import constants
-from module_sim import ModuleSim
-from swerve_kinematics import calculate_module_velocities
-from swerve_module import Drivetrain
+from config import constants
+from simulation.module_sim import ModuleSim
+from subsystems.swerve.swerve_kinematics import calculate_module_velocities
+from subsystems.swerve.drivetrain import Drivetrain
 
 
 def wrap_turns(turns: float) -> float:

@@ -2,7 +2,7 @@
 
 from wpimath import ChassisVelocities, SwerveDrive4Kinematics, Translation2d
 
-import constants
+from config import constants
 
 
 def build_kinematics(wheelbase_m: float, track_width_m: float) -> SwerveDrive4Kinematics:

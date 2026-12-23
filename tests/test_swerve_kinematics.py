@@ -3,8 +3,8 @@ import unittest
 
 from wpimath import ChassisVelocities
 
-import constants
-from swerve_kinematics import build_kinematics, calculate_module_velocities
+from config import constants
+from subsystems.swerve.swerve_kinematics import build_kinematics, calculate_module_velocities
 
 
 class SwerveKinematicsTests(unittest.TestCase):

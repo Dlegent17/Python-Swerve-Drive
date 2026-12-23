@@ -8,7 +8,7 @@ import ntcore
 from hal import RobotMode
 from wpilib.simulation import DriverStationSim, XboxControllerSim
 
-import constants
+from config import constants
 from robot import MyRobot
 
 

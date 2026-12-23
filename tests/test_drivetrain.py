@@ -7,9 +7,10 @@ from unittest.mock import MagicMock, patch
 from phoenix6 import StatusCode, controls, signals
 from wpimath import Rotation2d, SwerveModuleVelocity
 
-import constants
+from config import constants
 from robot import MyRobot, nearby_cardinal_deg
-from swerve_module import Drivetrain, SwerveModule
+from subsystems.swerve.drivetrain import Drivetrain
+from subsystems.swerve.swerve_module import SwerveModule
 
 
 def simulated_device():
@@ -81,10 +82,10 @@ class CardinalSnapTests(unittest.TestCase):
 
 
 class DrivetrainTests(unittest.TestCase):
-    @patch("swerve_module.hardware.Pigeon2", side_effect=lambda *args: simulated_device())
-    @patch("swerve_module.hardware.CANcoder", side_effect=lambda *args: simulated_device())
-    @patch("swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device())
-    @patch("swerve_module.CANBus", return_value="simulated bus")
+    @patch("subsystems.swerve.drivetrain.hardware.Pigeon2", side_effect=lambda *args: simulated_device())
+    @patch("subsystems.swerve.swerve_module.hardware.CANcoder", side_effect=lambda *args: simulated_device())
+    @patch("subsystems.swerve.swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device())
+    @patch("subsystems.swerve.drivetrain.CANBus", return_value="simulated bus")
     def test_modules_have_independent_devices_and_matching_configs(self, bus, motor, encoder, gyro):
         drivetrain = Drivetrain()
         modules = [drivetrain.front_left, drivetrain.front_right, drivetrain.back_left, drivetrain.back_right]
@@ -106,8 +107,8 @@ class DrivetrainTests(unittest.TestCase):
         self.assertEqual(motor.call_count, 8)
         self.assertEqual(encoder.call_count, 4)
 
-    @patch("swerve_module.hardware.CANcoder")
-    @patch("swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device())
+    @patch("subsystems.swerve.swerve_module.hardware.CANcoder")
+    @patch("subsystems.swerve.swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device())
     def test_failed_configuration_is_reported(self, motor, encoder):
         encoder.return_value = simulated_device()
         encoder.return_value.configurator.apply.return_value = StatusCode.ECU_IS_NOT_PRESENT
@@ -122,8 +123,8 @@ class DrivetrainTests(unittest.TestCase):
 class DriveControlTests(unittest.TestCase):
     def setUp(self):
         with (
-            patch("swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device()),
-            patch("swerve_module.hardware.CANcoder", side_effect=lambda *args: simulated_device()),
+            patch("subsystems.swerve.swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device()),
+            patch("subsystems.swerve.swerve_module.hardware.CANcoder", side_effect=lambda *args: simulated_device()),
         ):
             self.module = SwerveModule(constants.FRONT_LEFT, "simulated bus")
         self.motor = self.module.drive_motor

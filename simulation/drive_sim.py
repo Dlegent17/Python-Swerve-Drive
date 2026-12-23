@@ -4,8 +4,8 @@ from phoenix6.sim import TalonFXSimState
 from wpilib.simulation import DCMotorSim
 from wpimath import DCMotor, Models
 
-import constants
-from swerve_module import _check_status
+from config import constants
+from subsystems.swerve.swerve_module import _check_status
 
 
 class DriveMotorSim:

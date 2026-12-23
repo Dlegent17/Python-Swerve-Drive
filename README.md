@@ -17,7 +17,7 @@ The wheel speed reference uses the project's educational 4 m/s maximum. The driv
 
 In simulated teleop, hold the Xbox **A button** and point the left stick in the direction you want the front-left wheel to travel. Stick distance requests speed. Center the stick to stop and hold the last steering target. Release A to resume manual steering. Keyboard A still steers left in the saved keyboard layout.
 
-Aim within 12 degrees of forward, left, back or right to snap to that travel direction. Move more than 16 degrees away to release it, or center the stick to reset the snap. These angles apply after the stick deadbands. Tune `CARDINAL_SNAP_DEG` and `CARDINAL_RELEASE_DEG` in `constants.py`. The requested travel direction can differ from the steering target because optimization can reverse the wheel.
+Aim within 12 degrees of forward, left, back or right to snap to that travel direction. Move more than 16 degrees away to release it, or center the stick to reset the snap. These angles apply after the stick deadbands. Tune `CARDINAL_SNAP_DEG` and `CARDINAL_RELEASE_DEG` in `config/constants.py`. The requested travel direction can differ from the steering target because optimization can reverse the wheel.
 
 Start with the wheel facing forward. Hold A and pull the stick straight back. The requested direction is 180 degrees, the steering target stays near zero, and the drive velocity becomes negative. Then point the stick diagonally back and left. For a 135-degree request the wheel steers to about -45 degrees and drives in reverse.
 
@@ -51,8 +51,11 @@ The RobotPy CLI also offers `sim --nogui` for a startup check. See [the progress
 ## Project layout
 
 - `robot.py` reads the controller, handles mode changes and publishes feedback.
-- `swerve_module.py` configures the modules and sends drive and steering requests.
-- `module_sim.py` advances one module's `drive_sim.py` and `steer_sim.py` physics models.
-- `constants.py` holds settings and device IDs. `simgui-ds.json` stores the keyboard layout.
+- `subsystems/swerve/drivetrain.py` owns the four modules and shared gyro.
+- `subsystems/swerve/swerve_kinematics.py` computes the wheel targets.
+- `docs/guides/` contains the team learning guides.
+- `subsystems/swerve/swerve_module.py` configures the modules and sends drive and steering requests.
+- `simulation/module_sim.py` advances one module's `simulation/drive_sim.py` and `simulation/steer_sim.py` physics models.
+- `config/constants.py` holds settings and device IDs. `simgui-ds.json` stores the keyboard layout.
 - `tests/` covers configuration, commands, failures and a front-left simulation with changing controller input.
 - [Roadmap](docs/ROADMAP.md) and [progress notes](docs/PROGRESS.md) track the remaining milestones.

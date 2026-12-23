@@ -1,7 +1,7 @@
 """Physics for a single simulated swerve module."""
 
-from drive_sim import DriveMotorSim
-from steer_sim import SteerMotorSim
+from simulation.drive_sim import DriveMotorSim
+from simulation.steer_sim import SteerMotorSim
 
 
 class ModuleSim:
