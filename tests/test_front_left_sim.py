@@ -1,8 +1,10 @@
 """Exercise the front-left module using the 2027 simulated Driver Station."""
 
+import math
 import time
 import unittest
 
+import ntcore
 from hal import RobotMode
 from wpilib.simulation import DriverStationSim, XboxControllerSim
 
@@ -33,9 +35,45 @@ class FrontLeftSimulationTests(unittest.TestCase):
         self.addCleanup(disable)
         disable()
         station.set_enabled(True)
+        # From straight ahead, request travel 120 degrees left at half speed.
+        # The module should steer -60 degrees and drive in reverse.
+        drive = ntcore.NetworkTableInstance.get_default().get_table("Drive")
+        steer = ntcore.NetworkTableInstance.get_default().get_table("Steer")
+        requested = steer.get_double_topic("Requested Angle (deg)").subscribe(math.nan)
+        compensated = drive.get_double_topic("Compensated Velocity (m/s)").subscribe(math.nan)
+        stick.set_a_button(True)
+        stick.set_left_y(0.25)
+        stick.set_left_x(-math.sqrt(3) / 4)
+        tick(1)
+        self.assertAlmostEqual(requested.get(), 120, delta=2)
+        self.assertAlmostEqual(robot.steer_target_turns * 360, -60, delta=2)
+        self.assertAlmostEqual(compensated.get(), -1.0, delta=0.1)
+        tick(40)
+        self.assertAlmostEqual(module.get_steer_angle_turns() * 360, -60, delta=2)
+        self.assertAlmostEqual(compensated.get(), -2.0, delta=0.1)
+        self.assertLess(module.get_drive_velocity_mps(), -0.2)
+
+        stick.set_left_y(0.0)
+        raw_x = steer.get_double_topic("Raw Stick X").subscribe(math.nan)
+        steering_input = steer.get_double_topic("Steering Input").subscribe(math.nan)
+        stick.set_left_x(0.1141)  # Resting stick drift must not select a new direction.
+        tick(20)
+        self.assertAlmostEqual(raw_x.get(), 0.1141, delta=0.01)
+        self.assertEqual(steering_input.get(), 0.0)
+        self.assertEqual(compensated.get(), 0.0)
+        self.assertAlmostEqual(module.get_drive_velocity_mps(), 0.0, delta=0.1)
+        self.assertAlmostEqual(module.get_steer_angle_turns() * 360, -60, delta=2)
+
+        # Point forward again before resuming the original manual steering test.
+        stick.set_left_x(-0.17)  # About 11 degrees away from forward.
+        stick.set_left_y(-0.9)
+        tick(40)
+        self.assertAlmostEqual(requested.get(), 0.0)
+        self.assertAlmostEqual(module.get_steer_angle_turns(), 0.0, delta=0.01)
+        stick.set_a_button(False)
         stick.set_left_y(-0.5)
         stick.set_left_x(-1.0)
-        tick(50)
+        tick(46)  # Release around 83 degrees and settle at 90.
         self.assertGreater(module.get_drive_velocity_mps(), 0.2)
         target = robot.steer_target_turns
         self.assertIsNotNone(target)
@@ -45,8 +83,8 @@ class FrontLeftSimulationTests(unittest.TestCase):
         stick.set_left_y(0.5)
         stick.set_left_x(0.0)
         tick(35)
-        self.assertAlmostEqual(robot.steer_target_turns, target)
-        self.assertAlmostEqual(module.get_steer_angle_turns(), target, delta=0.02)
+        self.assertAlmostEqual(robot.steer_target_turns, 0.25)
+        self.assertAlmostEqual(module.get_steer_angle_turns(), 0.25, delta=0.02)
         self.assertLess(module.get_drive_velocity_mps(), -0.2)
 
         stick.set_left_y(0.0)

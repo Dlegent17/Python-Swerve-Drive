@@ -3,6 +3,7 @@
 import math
 
 from phoenix6 import CANBus, configs, controls, hardware, signals
+from wpimath import Rotation2d, SwerveModuleVelocity
 
 import constants
 
@@ -48,6 +49,35 @@ class SwerveModule:
             self.drive_motor.set_control(request),
             f"Set drive output (CAN {self.constants.drive_can_id})",
         )
+
+    def set_desired_state(self, desired: SwerveModuleVelocity) -> SwerveModuleVelocity | None:
+        """Apply one kinematics target and return the compensated request for telemetry.
+
+        Call each cycle with the original target so drive output recovers as steering aligns.
+        """
+        measured_turns = self.get_steer_angle_turns()
+        if (
+            measured_turns is None
+            or not math.isfinite(measured_turns)
+            or not math.isfinite(desired.velocity)
+            or not math.isfinite(desired.angle.radians())
+        ):
+            self.stop()
+            return None
+
+        current = Rotation2d.from_rotations(measured_turns)
+        # Choose the shorter steering path, then scale drive by the remaining error.
+        optimized = desired.optimize(current)
+        compensated = optimized.cosine_scale(current)
+        try:
+            self.set_steer_angle_turns(compensated.angle.radians() / math.tau)
+            # Drive is open loop. Convert the signed speed reference to a duty cycle.
+            self.set_drive_output(compensated.velocity / constants.MAX_DRIVE_SPEED_MPS)
+        except RuntimeError:
+            # A failed request could leave the previous cycle's output active.
+            self.stop()
+            raise
+        return compensated
 
     def stop(self) -> None:
         try:

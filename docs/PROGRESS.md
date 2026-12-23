@@ -1,5 +1,29 @@
 # Progress
 
+## Cardinal angle snapping
+
+- Manual steering snaps once when horizontal input returns to center within 12 degrees of a quarter-turn heading. Holding the stick still turns through every heading.
+- With Xbox A held, the filtered stick direction snaps within 12 degrees and releases beyond 16 degrees. The filtered magnitude is preserved, and wheel optimization still applies.
+- All 22 tests passed with simulated controller input, including aiming near forward and releasing manual steering near 90 degrees. Physical controller feel remains to be checked.
+
+## Idle steering drift
+
+- With the stick released, the target changed about 10.3 degrees per second and the CANcoder followed. This implies roughly 11.4% horizontal input at the configured 90 degrees per second. Set the left-X deadband to 15% in both modes and kept left Y at 5%.
+- The simulator now publishes raw stick X and filtered steering input under Steer. Regression checks cover drift in both modes. Recheck the physical controller after restarting the simulator.
+
+## Front-left optimization and cosine compensation
+
+- Hold Xbox A in teleop to request robot-relative travel with the left stick. The front-left module optimizes its kinematics target against the current CANcoder angle and scales signed speed by the cosine of the remaining steering error every cycle. The existing manual steering mode remains available on release.
+- A simulated Xbox request of 2 m/s at +120 degrees from straight ahead produced a -60 degree target. The compensated reference went from about -1 to -2 m/s as steering aligned. Centering the stick stopped drive and held the angle. See the README for NetworkTables topics.
+- All 19 tests passed, including missing feedback, failed steering commands, reverse drive and wrap cases. An additional local calculation check covered 10,368 angle and speed combinations. The existing 20 ms watchdog warning appeared during disabled startup. Physical controller verification of the new mode is pending.
+- Next, limit all four wheel speeds proportionally and integrate the four targets with independent module feedback.
+
+## Steering wrap verified in simulation
+
+- Teleop wraps the target and angle error to the same half-turn range as the CANcoder. Phoenix continuous wrap selects the short steering path.
+- The new test samples raw rotor turns throughout each crossing. A trial measured +2.12 degrees from +179 to -179 and -2.01 degrees on return. The test also checks the final CANcoder angle and limits the observed span to under 5 degrees.
+- All 15 tests passed. The existing 20 ms watchdog warning appeared in the front-left integration test. To repeat the crossing test, run `./.venv/Scripts/python.exe -m unittest discover -s tests -p test_steering_wrap.py -v`.
+
 ## Four-wheel kinematics review
 
 - Reviewed 53b67de. The original forward, left strafe and counterclockwise spin tests passed. Module positions now use half the wheelbase and half the track width independently. Both simulated distances remain 0.527 m between steering axes pending measurement.

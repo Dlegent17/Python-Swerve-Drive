@@ -5,7 +5,21 @@ import wpilib
 
 import constants
 from module_sim import ModuleSim
+from swerve_kinematics import calculate_module_velocities
 from swerve_module import Drivetrain
+
+
+def wrap_turns(turns: float) -> float:
+    """Express a steering angle in the CANcoder range [-180, 180) degrees."""
+    return (turns + 0.5) % 1.0 - 0.5
+
+
+def nearby_cardinal_deg(angle_deg: float, tolerance_deg: float) -> int | None:
+    """Return a multiple of 90 degrees when the input is close enough."""
+    nearest = round(angle_deg / 90) * 90
+    if abs(angle_deg - nearest) <= tolerance_deg:
+        return nearest
+    return None
 
 
 class MyRobot(wpilib.TimedRobot):
@@ -20,13 +34,19 @@ class MyRobot(wpilib.TimedRobot):
         self.drivetrain = Drivetrain()
         self.front_left_sim = ModuleSim(self.drivetrain.front_left)
         self.steer_target_turns = None
+        self._manual_turning = False
+        self._snapped_heading_deg = None
 
         tables = ntcore.NetworkTableInstance.get_default()
         drive_table = tables.get_table("Drive")
         self._joystick_pub = drive_table.get_double_topic("Joystick Input").publish()
         self._desired_vel_pub = drive_table.get_double_topic("Desired Velocity (m/s)").publish()
+        self._compensated_vel_pub = drive_table.get_double_topic("Compensated Velocity (m/s)").publish()
         self._measured_vel_pub = drive_table.get_double_topic("Measured Velocity (m/s)").publish()
         steer_table = tables.get_table("Steer")
+        self._raw_x_pub = steer_table.get_double_topic("Raw Stick X").publish()
+        self._steer_input_pub = steer_table.get_double_topic("Steering Input").publish()
+        self._requested_angle_pub = steer_table.get_double_topic("Requested Angle (deg)").publish()
         self._steer_target_pub = steer_table.get_double_topic("Target Angle (deg)").publish()
         self._steer_measured_pub = steer_table.get_double_topic("Measured Angle (deg)").publish()
         self._steer_error_pub = steer_table.get_double_topic("Angle Error (deg)").publish()
@@ -42,8 +62,14 @@ class MyRobot(wpilib.TimedRobot):
     def _stop_front_left(self):
         self.drivetrain.front_left.stop()
         self.steer_target_turns = None
+        self._manual_turning = False
+        self._snapped_heading_deg = None
         self._joystick_pub.set(0.0)
+        self._raw_x_pub.set(math.nan)
+        self._steer_input_pub.set(0.0)
         self._desired_vel_pub.set(0.0)
+        self._compensated_vel_pub.set(0.0)
+        self._requested_angle_pub.set(math.nan)
 
     def teleop_exit(self):
         self._stop_front_left()
@@ -63,7 +89,7 @@ class MyRobot(wpilib.TimedRobot):
         self._steer_measured_pub.set(math.nan if measured is None else measured * 360)
         error_deg = math.nan
         if target is not None and measured is not None:
-            error_deg = ((target - measured + 0.5) % 1.0 - 0.5) * 360
+            error_deg = wrap_turns(target - measured) * 360
         self._steer_error_pub.set(error_deg)
 
     def teleop_periodic(self):
@@ -71,19 +97,79 @@ class MyRobot(wpilib.TimedRobot):
             self._stop_front_left()
             return
 
+        forward = self.apply_deadband(-self.controller.get_left_y(), constants.JOYSTICK_DEADBAND)
+        raw_x = self.controller.get_left_x()
+        left = self.apply_deadband(-raw_x, constants.STEER_DEADBAND)
+        self._raw_x_pub.set(raw_x)
+        self._steer_input_pub.set(left)
+        self._joystick_pub.set(forward)
+        if self.controller.get_a_button():
+            self._manual_turning = False
+            self._drive_in_direction(forward, left)
+        else:
+            self._snapped_heading_deg = None
+            self._drive_manual(forward, left)
+
+    def _drive_in_direction(self, forward, left):
+        """Use the front-left kinematics target for a pure translation."""
+        if forward == 0.0 and left == 0.0:
+            self._snapped_heading_deg = None
+            # A centered stick has no direction. Keep the last steering target.
+            self.drivetrain.front_left.set_drive_output(0.0)
+            self._requested_angle_pub.set(math.nan)
+            self._desired_vel_pub.set(0.0)
+            self._compensated_vel_pub.set(0.0)
+            return
+
+        # Snap the direction before kinematics. Preserve the filtered stick magnitude.
+        magnitude = math.hypot(forward, left)
+        angle_deg = math.degrees(math.atan2(left, forward))
+        cardinal = nearby_cardinal_deg(angle_deg, constants.CARDINAL_SNAP_DEG)
+        if self._snapped_heading_deg is not None:
+            change_deg = math.remainder(angle_deg - self._snapped_heading_deg, 360)
+            if abs(change_deg) <= constants.CARDINAL_RELEASE_DEG:
+                cardinal = self._snapped_heading_deg
+        self._snapped_heading_deg = cardinal
+        if cardinal is not None:
+            if abs(cardinal) == 90:
+                forward, left = 0.0, math.copysign(magnitude, left)
+            else:
+                forward, left = math.copysign(magnitude, forward), 0.0
+
+        # Limit diagonal stick input to the same speed as a straight command.
+        scale = constants.MAX_DRIVE_SPEED_MPS / max(1.0, magnitude)
+        desired = calculate_module_velocities(forward * scale, left * scale, 0.0)[0]
+        command = self.drivetrain.front_left.set_desired_state(desired)
+        self._requested_angle_pub.set(desired.angle.degrees())
+        self._desired_vel_pub.set(desired.velocity)
+        if command is None:
+            self.steer_target_turns = None
+            self._compensated_vel_pub.set(0.0)
+            return
+        self.steer_target_turns = wrap_turns(command.angle.radians() / math.tau)
+        self._compensated_vel_pub.set(command.velocity)
+
+    def _drive_manual(self, forward, left):
         module = self.drivetrain.front_left
-        output = self.apply_deadband(-self.controller.get_left_y(), constants.JOYSTICK_DEADBAND)
-        module.set_drive_output(output)
-        self._joystick_pub.set(output)
-        self._desired_vel_pub.set(self.calculate_drive_speed(output, constants.MAX_DRIVE_SPEED_MPS))
+        module.set_drive_output(forward)
+        self._desired_vel_pub.set(self.calculate_drive_speed(forward, constants.MAX_DRIVE_SPEED_MPS))
+        self._requested_angle_pub.set(math.nan)
+        self._compensated_vel_pub.set(math.nan)
 
         # Start from the actual module angle on enable or controller reconnection.
         if self.steer_target_turns is None:
             self.steer_target_turns = module.get_steer_angle_turns()
             if self.steer_target_turns is None:
                 return
-        steer_input = self.apply_deadband(-self.controller.get_left_x(), constants.JOYSTICK_DEADBAND)
-        self.steer_target_turns += steer_input * constants.STEER_RATE_TURNS_PER_SEC * constants.LOOP_PERIOD_S
+        if left != 0.0:
+            step_turns = left * constants.STEER_RATE_TURNS_PER_SEC * constants.LOOP_PERIOD_S
+            self.steer_target_turns = wrap_turns(self.steer_target_turns + step_turns)
+        elif self._manual_turning:
+            # Snap once on release so a held stick can continue through any angle.
+            cardinal = nearby_cardinal_deg(self.steer_target_turns * 360, constants.CARDINAL_SNAP_DEG)
+            if cardinal is not None:
+                self.steer_target_turns = wrap_turns(cardinal / 360)
+        self._manual_turning = left != 0.0
         module.set_steer_angle_turns(self.steer_target_turns)
 
     def calculate_wheel_velocity(self, rotor_velocity_rps, gear_ratio, wheel_diameter_m):

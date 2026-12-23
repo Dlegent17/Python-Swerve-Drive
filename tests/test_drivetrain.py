@@ -5,9 +5,10 @@ import ntcore
 from unittest.mock import MagicMock, patch
 
 from phoenix6 import StatusCode, controls, signals
+from wpimath import Rotation2d, SwerveModuleVelocity
 
 import constants
-from robot import MyRobot
+from robot import MyRobot, nearby_cardinal_deg
 from swerve_module import Drivetrain, SwerveModule
 
 
@@ -17,6 +18,66 @@ def simulated_device():
     device.set_yaw.return_value = StatusCode.OK
     device.set_control.return_value = StatusCode.OK
     return device
+
+
+class CardinalSnapTests(unittest.TestCase):
+    def test_snap_range_and_diagonals(self):
+        for heading in (-180, -90, 0, 90, 180):
+            for offset in (-12, 0, 12):
+                self.assertEqual(nearby_cardinal_deg(heading + offset, 12), heading)
+            self.assertIsNone(nearby_cardinal_deg(heading + 13, 12))
+        self.assertIsNone(nearby_cardinal_deg(45, 12))
+
+    @patch("robot.ModuleSim")
+    @patch("robot.Drivetrain")
+    @patch("robot.wpilib.XboxController")
+    def test_manual_only_snaps_on_release(self, controller, drivetrain, sim):
+        module = drivetrain.return_value.front_left
+        module.get_steer_angle_turns.return_value = 84 / 360
+        stick = controller.return_value
+        stick.is_connected.return_value = True
+        stick.get_a_button.return_value = False
+        stick.get_left_y.return_value = 0.0
+        stick.get_left_x.return_value = 0.0
+        robot = MyRobot()
+        robot.teleop_init()
+        robot.teleop_periodic()
+        self.assertAlmostEqual(robot.steer_target_turns * 360, 84)
+        stick.get_left_x.return_value = -1.0
+        for _ in range(6):
+            robot.teleop_periodic()
+        self.assertAlmostEqual(robot.steer_target_turns * 360, 94.8)
+        stick.get_left_x.return_value = 0.1141
+        robot.teleop_periodic()
+        module.set_steer_angle_turns.assert_called_with(0.25)
+
+    @patch("robot.ModuleSim")
+    @patch("robot.Drivetrain")
+    @patch("robot.wpilib.XboxController")
+    def test_direction_snap_preserves_speed_and_releases_cleanly(self, controller, drivetrain, sim):
+        module = drivetrain.return_value.front_left
+        module.set_desired_state.side_effect = lambda desired: desired
+        stick = controller.return_value
+        stick.is_connected.return_value = True
+        stick.get_a_button.return_value = True
+        robot = MyRobot()
+
+        def aim(angle):
+            stick.get_left_y.return_value = -0.95 * math.cos(math.radians(angle))
+            stick.get_left_x.return_value = -0.95 * math.sin(math.radians(angle))
+            robot.teleop_periodic()
+            desired = module.set_desired_state.call_args.args[0]
+            self.assertAlmostEqual(desired.velocity, 0.95 * constants.MAX_DRIVE_SPEED_MPS)
+            return desired.angle.degrees()
+
+        for angle, expected in [(10, 0), (14, 0), (17, 17), (14, 14), (80, 90),
+                                (104, 90), (45, 45), (-100, -90), (170, 180), (-166, 180)]:
+            with self.subTest(angle=angle):
+                self.assertAlmostEqual(math.remainder(aim(angle) - expected, 360), 0)
+        stick.get_left_x.return_value = 0.0
+        stick.get_left_y.return_value = 0.0
+        robot.teleop_periodic()
+        self.assertAlmostEqual(aim(166), 166)
 
 
 class DrivetrainTests(unittest.TestCase):
@@ -77,6 +138,63 @@ class DriveControlTests(unittest.TestCase):
         signal.status = StatusCode.ECU_IS_NOT_PRESENT
         self.assertIsNone(self.module.get_drive_velocity_mps())
 
+    def test_optimized_steering_and_signed_drive_output(self):
+        angle = self.module.encoder.get_absolute_position.return_value
+        angle.status = StatusCode.OK
+        # Measured angle, request angle, speed, steering target, compensated speed.
+        cases = (
+            (0, 0, 2, 0, 2),
+            (0, 60, 2, 60, 1),
+            (0, 90, 2, 90, 0),
+            (0, 91, 2, -89, -2 * math.cos(math.radians(89))),
+            (0, 120, 2, -60, -1),
+            (0, 180, 2, 0, -2),
+            (0, -120, -2, 60, 1),
+            (179, -179, 2, -179, 2 * math.cos(math.radians(2))),
+            (160, 170, 2, 170, 2 * math.cos(math.radians(10))),
+        )
+        for current, requested, speed, target, expected in cases:
+            with self.subTest(current=current, requested=requested, speed=speed):
+                angle.value = current / 360
+                desired = SwerveModuleVelocity(speed, Rotation2d.from_degrees(requested))
+                command = self.module.set_desired_state(desired)
+                self.assertAlmostEqual(command.velocity, expected)
+                steer = self.module.steer_motor.set_control.call_args.args[0]
+                drive = self.motor.set_control.call_args.args[0]
+                self.assertAlmostEqual(steer.position, target / 360)
+                self.assertAlmostEqual(drive.output, expected / constants.MAX_DRIVE_SPEED_MPS)
+
+    def test_compensation_recovers_as_the_wheel_aligns(self):
+        angle = self.module.encoder.get_absolute_position.return_value
+        angle.status = StatusCode.OK
+        desired = SwerveModuleVelocity(2, Rotation2d.from_degrees(120))
+        for current, expected in [(0, -1), (-30, -math.sqrt(3)), (-60, -2)]:
+            angle.value = current / 360
+            command = self.module.set_desired_state(desired)
+            self.assertAlmostEqual(command.velocity, expected)
+            self.assertAlmostEqual(command.angle.degrees(), -60)
+        self.assertAlmostEqual(desired.velocity, 2)
+        self.assertAlmostEqual(desired.angle.degrees(), 120)
+
+    def test_missing_steering_feedback_stops_both_motors(self):
+        angle = self.module.encoder.get_absolute_position.return_value
+        angle.status = StatusCode.ECU_IS_NOT_PRESENT
+        desired = SwerveModuleVelocity(2, Rotation2d.from_degrees(120))
+        self.assertIsNone(self.module.set_desired_state(desired))
+        self.assertEqual(self.motor.set_control.call_args.args[0].output, 0.0)
+        self.assertIsInstance(self.module.steer_motor.set_control.call_args.args[0], controls.NeutralOut)
+
+    def test_failed_steering_request_clears_previous_drive_output(self):
+        angle = self.module.encoder.get_absolute_position.return_value
+        angle.status = StatusCode.OK
+        angle.value = 0.0
+        self.module.set_drive_output(0.5)
+        self.module.steer_motor.set_control.side_effect = [StatusCode.ECU_IS_NOT_PRESENT, StatusCode.OK]
+        with self.assertRaisesRegex(RuntimeError, "Set steering angle .*CAN 12.*failed"):
+            self.module.set_desired_state(SwerveModuleVelocity(2, Rotation2d.from_degrees(30)))
+        self.assertEqual(self.motor.set_control.call_args.args[0].output, 0.0)
+        self.assertIsInstance(self.module.steer_motor.set_control.call_args.args[0], controls.NeutralOut)
+
     def test_duty_cycle_limits_and_failed_stop(self):
         for requested, expected in [(2.0, 1.0), (-2.0, -1.0), (float("nan"), 0.0)]:
             with self.subTest(requested=requested):
@@ -102,6 +220,7 @@ class DriveControlTests(unittest.TestCase):
         stick = controller.return_value
         stick.is_connected.return_value = True
         stick.get_left_x.return_value = 0.0
+        stick.get_a_button.return_value = False
         angle = self.module.encoder.get_absolute_position.return_value
         angle.status = StatusCode.OK
         angle.value = 0.125
@@ -122,9 +241,24 @@ class DriveControlTests(unittest.TestCase):
         robot.teleop_periodic()
         step = constants.STEER_RATE_TURNS_PER_SEC * constants.LOOP_PERIOD_S
         self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step)
-        stick.get_left_x.return_value = 0.03
+        # A resting controller produced about 11.4% horizontal input.
+        for x in (0.03, 0.1141, -0.1141, 0.15, -0.15):
+            stick.get_left_x.return_value = x
+            robot.teleop_periodic()
+            self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step)
+        stick.get_left_x.return_value = 0.16
         robot.teleop_periodic()
-        self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step)
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step * 0.84)
+
+        # Cross the absolute encoder boundary in each direction with the stick.
+        robot.steer_target_turns = 0.5 - step / 2
+        stick.get_left_x.return_value = -1.0
+        robot.teleop_periodic()
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, -0.5 + step / 2)
+        stick.get_left_x.return_value = 1.0
+        robot.teleop_periodic()
+        self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.5 - step / 2)
+        stick.get_left_x.return_value = 0.0
 
         def assert_stopped():
             self.assertEqual(self.motor.set_control.call_args.args[0].output, 0.0)

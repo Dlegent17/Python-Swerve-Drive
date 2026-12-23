@@ -43,7 +43,11 @@ STEER_STATOR_CURRENT_LIMIT_A = 40.0
 ENCODER_DISCONTINUITY_ROTATIONS = 0.5
 
 # Live controller input is read in robot.py on every teleop cycle.
-JOYSTICK_DEADBAND = 0.05
+JOYSTICK_DEADBAND = 0.05  # Left Y (drive)
+STEER_DEADBAND = 0.15  # Left X drifted about 11.4% at rest during simulation.
+# Snap near forward, left, backward and right. The wider exit band filters stick jitter.
+CARDINAL_SNAP_DEG = 12.0
+CARDINAL_RELEASE_DEG = 16.0
 # Example gains for the educational P/D calculations.
 DRIVE_KP = 0.2
 DRIVE_KD = 0.01
