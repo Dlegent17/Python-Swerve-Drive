@@ -1,7 +1,6 @@
 """Unverified educational settings for simulation, not robot specifications."""
 
 from dataclasses import dataclass
-from wpimath import Translation2d
 
 # Device IDs, offsets, directions, and current limits below are placeholders.
 # An empty CAN bus name selects the default Phoenix bus in simulation.
@@ -10,16 +9,11 @@ SIM_PIGEON_CAN_ID = 1
 STEER_KP = 24.0
 STEER_RATE_TURNS_PER_SEC = 0.25
 
-# Based on a 26 x 26 inch chassis for now.
-TEST_WHEELBASE_M = 0.527
-TEST_TRACK_WIDTH_M = 0.527
-TEST_MODULE_OFFSET_M = 0.2635
-SWERVE_MODULE_LOCATIONS = (
-    Translation2d(+TEST_MODULE_OFFSET_M, +TEST_MODULE_OFFSET_M), # Front-Left
-    Translation2d(+TEST_MODULE_OFFSET_M, -TEST_MODULE_OFFSET_M), # Front-Right
-    Translation2d(-TEST_MODULE_OFFSET_M, +TEST_MODULE_OFFSET_M), # Back-Left
-    Translation2d(-TEST_MODULE_OFFSET_M, -TEST_MODULE_OFFSET_M), # Back-Right
-)
+# Simulated center-to-center distances between steering axes.
+# Verify these separately from the outer frame dimensions.
+TEST_WHEELBASE_M = 0.527  # Front to back
+TEST_TRACK_WIDTH_M = 0.527  # Left to right
+
 
 @dataclass(frozen=True)
 class SwerveModuleConstants:

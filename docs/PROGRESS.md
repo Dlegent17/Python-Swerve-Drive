@@ -1,5 +1,11 @@
 # Progress
 
+## Four-wheel kinematics review
+
+- Reviewed 53b67de. The original forward, left strafe and counterclockwise spin tests passed. Module positions now use half the wheelbase and half the track width independently. Both simulated distances remain 0.527 m between steering axes pending measurement.
+- Added tests for combined motion on a rectangular layout and zero-speed heading retention. All 14 tests passed. The front-left simulation again reported a 20 ms watchdog overrun.
+- The calculations return unscaled targets. Teleop still controls front-left only. Limit wheel speeds together before connecting the four targets to drive commands.
+
 ## December 21, 2026 — front-left module milestone complete
 
 The team enabled teleop with Keyboard 0 on port 0 and confirmed that the front-left module responded to keyboard input and showed feedback in NetworkTables. The recording shows the drive and steering input axes changing. The operator separately confirmed the wheel speed and steering feedback in NetworkTables.
