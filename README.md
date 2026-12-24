@@ -17,7 +17,7 @@ The wheel speed reference uses the project's educational 4 m/s maximum. The driv
 
 In simulated teleop, hold the Xbox **A button** and point the left stick in the direction you want the front-left wheel to travel. Stick distance requests speed. Center the stick to stop and hold the last steering target. Release A to resume manual steering. Keyboard A still steers left in the saved keyboard layout.
 
-Aim within 12 degrees of forward, left, back or right to snap to that travel direction. Move more than 16 degrees away to release it, or center the stick to reset the snap. These angles apply after the stick deadbands. Tune `CARDINAL_SNAP_DEG` and `CARDINAL_RELEASE_DEG` in `config/constants.py`. The requested travel direction can differ from the steering target because optimization can reverse the wheel.
+Aim within 12 degrees of forward, left, back or right to snap to that travel direction. Move more than 16 degrees away to release it, or center the stick to reset the snap. These angles apply after the stick deadbands. Tune `CARDINAL_SNAP_DEG` and `CARDINAL_RELEASE_DEG` in `config/driver.py`. The requested travel direction can differ from the steering target because optimization can reverse the wheel.
 
 Start with the wheel facing forward. Hold A and pull the stick straight back. The requested direction is 180 degrees, the steering target stays near zero, and the drive velocity becomes negative. Then point the stick diagonally back and left. For a 135-degree request the wheel steers to about -45 degrees and drives in reverse.
 
@@ -31,13 +31,13 @@ In manual mode, the requested direction and compensated speed display NaN. Only 
 
 ## Environment and simulation
 
-`pyproject.toml` pins RobotPy 2027.0.0a8 and Phoenix 6 26.70.0a2. These are preview releases. The project uses a local `.venv` with Python 3.15.2, separate from the Python 3.14 installation with 2026 packages.
+`pyproject.toml` pins RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1. These are preview releases. The project uses a local `.venv` with Python 3.15.2, separate from the Python 3.14 installation with 2026 packages.
 
 From the project directory, recreate the environment if needed:
 
 ```powershell
 & 'C:\Users\thedm\AppData\Local\Python\pythoncore-3.15-64\python.exe' -m venv .venv
-& '.\.venv\Scripts\python.exe' -m pip install 'robotpy==2027.0.0a8' 'phoenix6==26.70.0a2'
+& '.\.venv\Scripts\python.exe' -m pip install 'robotpy==2027.1.0b1' 'phoenix6==27.0.0b1'
 ```
 
 Run local simulation with:
@@ -56,6 +56,8 @@ The RobotPy CLI also offers `sim --nogui` for a startup check. See [the progress
 - `docs/guides/` contains the team learning guides.
 - `subsystems/swerve/swerve_module.py` configures the modules and sends drive and steering requests.
 - `simulation/module_sim.py` advances one module's `simulation/drive_sim.py` and `simulation/steer_sim.py` physics models.
-- `config/constants.py` holds settings and device IDs. `simgui-ds.json` stores the keyboard layout.
+- `config/` holds settings: `can_ids.py` for every device ID, `swerve.py` for the drivetrain, `driver.py` for controller input and `timing.py` for the loop period.
+- `hardware/phoenix.py` holds Phoenix helpers shared by every subsystem. Create device configurations with its `new_*_config()` functions.
+- `simgui-ds.json` stores the keyboard layout.
 - `tests/` covers configuration, commands, failures and a front-left simulation with changing controller input.
 - [Roadmap](docs/ROADMAP.md) and [progress notes](docs/PROGRESS.md) track the remaining milestones.

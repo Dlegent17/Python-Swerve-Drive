@@ -4,15 +4,15 @@ from phoenix6.sim import TalonFXSimState
 from wpilib.simulation import DCMotorSim
 from wpimath import DCMotor, Models
 
-from config import constants
-from subsystems.swerve.swerve_module import _check_status
+from config import swerve as swerve_config
+from hardware.phoenix import check_status
 
 
 class DriveMotorSim:
     def __init__(self, drive_motor) -> None:
         self.sim_state = drive_motor.sim_state
 
-        _check_status(
+        check_status(
             self.sim_state.set_motor_type(
                 TalonFXSimState.MotorType.KRAKEN_X44
             ),
@@ -22,16 +22,16 @@ class DriveMotorSim:
         gearbox = DCMotor.kraken_x44_foc(1)
         inertia = 0.025  # Placeholder inertia in kg·m²
 
-        plant = Models.single_jointed_arm_from_physical_constants(
+        plant = Models.angular_position_from_physical_constants(
             gearbox,
             inertia,
-            constants.DRIVE_GEAR_RATIO
+            swerve_config.DRIVE_GEAR_RATIO
         )
 
         self.motor_sim = DCMotorSim(plant, gearbox)
 
     def update(self, dt_s: float) -> None:
-        _check_status(
+        check_status(
             self.sim_state.set_supply_voltage(12.0),
             "Set supply voltage",
         )
@@ -53,16 +53,16 @@ class DriveMotorSim:
         )
 
         # Convert wheel measurements into rotor measurements
-        rotor_turns = wheel_turns * constants.DRIVE_GEAR_RATIO
-        rotor_rps = wheel_rps * constants.DRIVE_GEAR_RATIO
+        rotor_turns = wheel_turns * swerve_config.DRIVE_GEAR_RATIO
+        rotor_rps = wheel_rps * swerve_config.DRIVE_GEAR_RATIO
 
         # Send simulated encoder feedback back to the TalonFX
-        _check_status(
+        check_status(
             self.sim_state.set_raw_rotor_position(rotor_turns),
             "Set rotor position",
         )
 
-        _check_status(
+        check_status(
             self.sim_state.set_rotor_velocity(rotor_rps),
             "Set rotor velocity",
         )

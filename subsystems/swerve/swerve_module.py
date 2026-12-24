@@ -2,16 +2,11 @@
 
 import math
 
-from phoenix6 import CANBus, configs, controls, hardware, signals
+from phoenix6 import CANBus, controls, hardware, signals
 from wpimath import Rotation2d, SwerveModuleVelocity
 
-from config import constants
-
-
-def _check_status(status, operation: str) -> None:
-    """Report failed Phoenix configuration and control requests."""
-    if not status.is_ok():
-        raise RuntimeError(f"{operation} failed: {status}")
+from config import swerve as swerve_config
+from hardware.phoenix import check_status, new_cancoder_config, new_talon_fx_config
 
 
 def _motor_direction(inverted: bool):
@@ -21,7 +16,7 @@ def _motor_direction(inverted: bool):
 
 
 class SwerveModule:
-    def __init__(self, module_constants: constants.SwerveModuleConstants, can_bus: CANBus):
+    def __init__(self, module_constants: swerve_config.SwerveModuleConstants, can_bus: CANBus):
         self.constants = module_constants
         self.drive_motor = hardware.TalonFX(module_constants.drive_can_id, can_bus)
         self.steer_motor = hardware.TalonFX(module_constants.steer_can_id, can_bus)
@@ -39,13 +34,13 @@ class SwerveModule:
         if not velocity.status.is_ok():
             return None
         # Phoenix already applies the gear ratio and reports wheel rotations/s.
-        return velocity.value * math.pi * constants.WHEEL_DIAMETER_M
+        return velocity.value * math.pi * swerve_config.WHEEL_DIAMETER_M
 
     def set_drive_output(self, output: float) -> None:
         """Request a signed fraction of the available drive voltage."""
         duty_cycle = max(-1.0, min(1.0, output)) if math.isfinite(output) else 0.0
         request = self._drive_request.with_output(duty_cycle)
-        _check_status(
+        check_status(
             self.drive_motor.set_control(request),
             f"Set drive output (CAN {self.constants.drive_can_id})",
         )
@@ -72,7 +67,7 @@ class SwerveModule:
         try:
             self.set_steer_angle_turns(compensated.angle.radians() / math.tau)
             # Drive is open loop. Convert the signed speed reference to a duty cycle.
-            self.set_drive_output(compensated.velocity / constants.MAX_DRIVE_SPEED_MPS)
+            self.set_drive_output(compensated.velocity / swerve_config.MAX_DRIVE_SPEED_MPS)
         except RuntimeError:
             # A failed request could leave the previous cycle's output active.
             self.stop()
@@ -83,47 +78,47 @@ class SwerveModule:
         try:
             self.set_drive_output(0.0)
         finally:
-            _check_status(
+            check_status(
                 self.steer_motor.set_control(self._neutral_request),
                 f"Neutral steering (CAN {self.constants.steer_can_id})",
             )
 
     def _configure_encoder(self) -> None:
-        config = configs.CANcoderConfiguration()
+        config = new_cancoder_config()
         config.magnet_sensor.magnet_offset = self.constants.encoder_offset_rotations
         config.magnet_sensor.sensor_direction = signals.SensorDirectionValue.COUNTER_CLOCKWISE_POSITIVE
-        config.magnet_sensor.absolute_sensor_discontinuity_point = constants.ENCODER_DISCONTINUITY_ROTATIONS
-        _check_status(self.encoder.configurator.apply(config), "Configure CANcoder")
+        config.magnet_sensor.absolute_sensor_discontinuity_point = swerve_config.ENCODER_DISCONTINUITY_ROTATIONS
+        check_status(self.encoder.configurator.apply(config), "Configure CANcoder")
 
     def _configure_drive_motor(self) -> None:
-        config = configs.TalonFXConfiguration()
+        config = new_talon_fx_config()
         config.motor_output.neutral_mode = signals.NeutralModeValue.BRAKE
         config.current_limits.supply_current_limit_enable = True
-        config.current_limits.supply_current_limit = constants.DRIVE_SUPPLY_CURRENT_LIMIT_A
+        config.current_limits.supply_current_limit = swerve_config.DRIVE_SUPPLY_CURRENT_LIMIT_A
         config.current_limits.stator_current_limit_enable = True
-        config.current_limits.stator_current_limit = constants.DRIVE_STATOR_CURRENT_LIMIT_A
+        config.current_limits.stator_current_limit = swerve_config.DRIVE_STATOR_CURRENT_LIMIT_A
         # Phoenix mechanism feedback is now in wheel rotations (and rotations/s).
-        config.feedback.sensor_to_mechanism_ratio = constants.DRIVE_GEAR_RATIO
+        config.feedback.sensor_to_mechanism_ratio = swerve_config.DRIVE_GEAR_RATIO
         config.motor_output.inverted = _motor_direction(self.constants.drive_inverted)
-        _check_status(self.drive_motor.configurator.apply(config), "Configure drive motor")
+        check_status(self.drive_motor.configurator.apply(config), "Configure drive motor")
 
     def _configure_steer_motor(self) -> None:
-        config = configs.TalonFXConfiguration()
+        config = new_talon_fx_config()
         config.motor_output.neutral_mode = signals.NeutralModeValue.BRAKE
         config.current_limits.supply_current_limit_enable = True
-        config.current_limits.supply_current_limit = constants.STEER_SUPPLY_CURRENT_LIMIT_A
+        config.current_limits.supply_current_limit = swerve_config.STEER_SUPPLY_CURRENT_LIMIT_A
         config.current_limits.stator_current_limit_enable = True
-        config.current_limits.stator_current_limit = constants.STEER_STATOR_CURRENT_LIMIT_A
+        config.current_limits.stator_current_limit = swerve_config.STEER_STATOR_CURRENT_LIMIT_A
         config.feedback.feedback_remote_sensor_id = self.constants.encoder_can_id
         config.feedback.feedback_sensor_source = signals.FeedbackSensorSourceValue.REMOTE_CANCODER
         config.closed_loop_general.continuous_wrap = True
         config.motor_output.inverted = _motor_direction(self.constants.steer_inverted)
-        config.slot0.k_p = constants.STEER_KP
-        _check_status(self.steer_motor.configurator.apply(config), "Configure steer motor")
+        config.slot0.k_p = swerve_config.STEER_KP
+        check_status(self.steer_motor.configurator.apply(config), "Configure steer motor")
 
     def set_steer_angle_turns(self, target_turns: float) -> None:
         request = self._steer_request.with_position(target_turns)
-        _check_status(
+        check_status(
             self.steer_motor.set_control(request),
             f"Set steering angle (CAN {self.constants.steer_can_id})",
         )

@@ -6,16 +6,17 @@ import unittest
 from phoenix6 import CANBus
 from wpilib.simulation import DriverStationSim
 
-from config import constants
+from config import can_ids, timing
+from config import swerve as swerve_config
 from simulation.module_sim import ModuleSim
 from subsystems.swerve.swerve_module import SwerveModule
 
 
 class ModuleIndependenceTests(unittest.TestCase):
     def test_commanding_one_front_module_leaves_the_other_still(self):
-        bus = CANBus(constants.SIM_CAN_BUS_NAME)
-        left = SwerveModule(constants.FRONT_LEFT, bus)
-        right = SwerveModule(constants.FRONT_RIGHT, bus)
+        bus = CANBus(can_ids.SIM_CAN_BUS_NAME)
+        left = SwerveModule(swerve_config.FRONT_LEFT, bus)
+        right = SwerveModule(swerve_config.FRONT_RIGHT, bus)
         for module in (left, right):
             self.addCleanup(module.drive_motor.close)
             self.addCleanup(module.steer_motor.close)
@@ -25,8 +26,8 @@ class ModuleIndependenceTests(unittest.TestCase):
         def tick():
             DriverStationSim.notify_new_data()
             for sim in sims:
-                sim.update(constants.LOOP_PERIOD_S)
-            time.sleep(constants.LOOP_PERIOD_S)
+                sim.update(timing.LOOP_PERIOD_S)
+            time.sleep(timing.LOOP_PERIOD_S)
 
         def disable():
             DriverStationSim.set_enabled(False)

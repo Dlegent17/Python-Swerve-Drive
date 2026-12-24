@@ -1,5 +1,13 @@
 # Progress
 
+## December 24, 2026: 2027 beta upgrade and shared code
+
+- Moved to RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1. Renamed the mode methods to `teleop_start`, `teleop_end` and `disabled_start`, and replaced the removed physics function.
+- Phoenix 6 27.0.0b1 shares inner settings between configuration objects. `hardware/phoenix.py` now gives each device its own copy. Do not call `configs.TalonFXConfiguration()` directly.
+- Split `config/constants.py` into `can_ids.py`, `swerve.py`, `driver.py` and `timing.py`. Every value is unchanged.
+- Added tests for separate device settings and for mode methods that WPILib no longer calls. All 24 tests passed with `unittest` and `robotpy test`. The simulator reached disabled mode without its window. The first simulation cycle took about 121 ms and triggered the usual overrun warning.
+- Not checked on the beta: the simulator window, keyboard driving and a physical controller.
+
 ## December 24, 2026: schedule and project review
 
 - Moved the simulation target from January 1 to January 9, 2027 to match kickoff. Drafted a two-person [work plan](WORK_PLAN.md); Dylan owns control and Chetan owns simulation and position. Chetan has not reviewed the dates yet.
@@ -7,7 +15,7 @@
 - Full drive output reached 4.84 m/s in simulation against the 4 m/s reference, about 21% high.
 - With `steer_inverted=True`, simulated steering oscillated and never settled because the physics model ignores that setting. No module uses it today.
 - Combined driving and turning can request more than 4 m/s per wheel (5.89 m/s in one case). Limit the wheel speeds together in the next step.
-- Reviewed the repository structure and drafted a [proposal](STRUCTURE.md). Tested a temporary copy on RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1. It needs three fixes, two of which fail silently. With them, all 22 tests passed. The project still uses the alpha packages.
+- Reviewed the repository structure and drafted a [proposal](STRUCTURE.md). Tested a temporary copy on RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1. It needs three fixes, two of which fail silently. With them, all 22 tests passed. The upgrade is described above.
 
 ## Project organization
 

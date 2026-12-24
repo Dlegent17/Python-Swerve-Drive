@@ -6,15 +6,16 @@ import unittest
 from phoenix6 import CANBus
 from wpilib.simulation import DriverStationSim
 
-from config import constants
+from config import can_ids, timing
+from config import swerve as swerve_config
 from simulation.module_sim import ModuleSim
 from subsystems.swerve.swerve_module import SwerveModule
 
 
 class SteeringWrapTests(unittest.TestCase):
     def test_short_path_in_both_directions(self):
-        bus = CANBus(constants.SIM_CAN_BUS_NAME)
-        module = SwerveModule(constants.FRONT_LEFT, bus)
+        bus = CANBus(can_ids.SIM_CAN_BUS_NAME)
+        module = SwerveModule(swerve_config.FRONT_LEFT, bus)
         for device in (module.drive_motor, module.steer_motor, module.encoder):
             self.addCleanup(device.close)
         sim = ModuleSim(module)
@@ -30,8 +31,8 @@ class SteeringWrapTests(unittest.TestCase):
 
         def tick():
             DriverStationSim.notify_new_data()
-            sim.update(constants.LOOP_PERIOD_S)
-            time.sleep(constants.LOOP_PERIOD_S)
+            sim.update(timing.LOOP_PERIOD_S)
+            time.sleep(timing.LOOP_PERIOD_S)
 
         def rotor_turns():
             signal = module.steer_motor.get_rotor_position()
@@ -61,7 +62,7 @@ class SteeringWrapTests(unittest.TestCase):
                     positions.append(rotor_turns())
 
                 check_angle(target_deg)
-                degrees_per_rotor_turn = 360 / constants.STEER_GEAR_RATIO
+                degrees_per_rotor_turn = 360 / swerve_config.STEER_GEAR_RATIO
                 move_deg = (positions[-1] - positions[0]) * degrees_per_rotor_turn
                 span_deg = (max(positions) - min(positions)) * degrees_per_rotor_turn
                 self.assertAlmostEqual(move_deg, expected_move_deg, delta=0.6)

@@ -3,7 +3,8 @@ import math
 import ntcore
 import wpilib
 
-from config import constants
+from config import driver, timing
+from config import swerve as swerve_config
 from simulation.module_sim import ModuleSim
 from subsystems.swerve.swerve_kinematics import calculate_module_velocities
 from subsystems.swerve.drivetrain import Drivetrain
@@ -53,9 +54,9 @@ class MyRobot(wpilib.TimedRobot):
         print("Robot initialized successfully!")
 
     def simulation_periodic(self):
-        self.front_left_sim.update(constants.LOOP_PERIOD_S)
+        self.front_left_sim.update(timing.LOOP_PERIOD_S)
 
-    def teleop_init(self):
+    def teleop_start(self):
         self.steer_target_turns = self.drivetrain.front_left.get_steer_angle_turns()
         print("Teleop Start")
 
@@ -71,10 +72,10 @@ class MyRobot(wpilib.TimedRobot):
         self._compensated_vel_pub.set(0.0)
         self._requested_angle_pub.set(math.nan)
 
-    def teleop_exit(self):
+    def teleop_end(self):
         self._stop_front_left()
 
-    def disabled_init(self):
+    def disabled_start(self):
         self._stop_front_left()
         print("Robot Disabled")
 
@@ -97,9 +98,9 @@ class MyRobot(wpilib.TimedRobot):
             self._stop_front_left()
             return
 
-        forward = self.apply_deadband(-self.controller.get_left_y(), constants.JOYSTICK_DEADBAND)
+        forward = self.apply_deadband(-self.controller.get_left_y(), driver.JOYSTICK_DEADBAND)
         raw_x = self.controller.get_left_x()
-        left = self.apply_deadband(-raw_x, constants.STEER_DEADBAND)
+        left = self.apply_deadband(-raw_x, driver.STEER_DEADBAND)
         self._raw_x_pub.set(raw_x)
         self._steer_input_pub.set(left)
         self._joystick_pub.set(forward)
@@ -124,10 +125,10 @@ class MyRobot(wpilib.TimedRobot):
         # Snap the direction before kinematics. Preserve the filtered stick magnitude.
         magnitude = math.hypot(forward, left)
         angle_deg = math.degrees(math.atan2(left, forward))
-        cardinal = nearby_cardinal_deg(angle_deg, constants.CARDINAL_SNAP_DEG)
+        cardinal = nearby_cardinal_deg(angle_deg, driver.CARDINAL_SNAP_DEG)
         if self._snapped_heading_deg is not None:
             change_deg = math.remainder(angle_deg - self._snapped_heading_deg, 360)
-            if abs(change_deg) <= constants.CARDINAL_RELEASE_DEG:
+            if abs(change_deg) <= driver.CARDINAL_RELEASE_DEG:
                 cardinal = self._snapped_heading_deg
         self._snapped_heading_deg = cardinal
         if cardinal is not None:
@@ -137,7 +138,7 @@ class MyRobot(wpilib.TimedRobot):
                 forward, left = math.copysign(magnitude, forward), 0.0
 
         # Limit diagonal stick input to the same speed as a straight command.
-        scale = constants.MAX_DRIVE_SPEED_MPS / max(1.0, magnitude)
+        scale = swerve_config.MAX_DRIVE_SPEED_MPS / max(1.0, magnitude)
         desired = calculate_module_velocities(forward * scale, left * scale, 0.0)[0]
         command = self.drivetrain.front_left.set_desired_state(desired)
         self._requested_angle_pub.set(desired.angle.degrees())
@@ -152,7 +153,7 @@ class MyRobot(wpilib.TimedRobot):
     def _drive_manual(self, forward, left):
         module = self.drivetrain.front_left
         module.set_drive_output(forward)
-        self._desired_vel_pub.set(self.calculate_drive_speed(forward, constants.MAX_DRIVE_SPEED_MPS))
+        self._desired_vel_pub.set(self.calculate_drive_speed(forward, swerve_config.MAX_DRIVE_SPEED_MPS))
         self._requested_angle_pub.set(math.nan)
         self._compensated_vel_pub.set(math.nan)
 
@@ -162,11 +163,11 @@ class MyRobot(wpilib.TimedRobot):
             if self.steer_target_turns is None:
                 return
         if left != 0.0:
-            step_turns = left * constants.STEER_RATE_TURNS_PER_SEC * constants.LOOP_PERIOD_S
+            step_turns = left * driver.STEER_RATE_TURNS_PER_SEC * timing.LOOP_PERIOD_S
             self.steer_target_turns = wrap_turns(self.steer_target_turns + step_turns)
         elif self._manual_turning:
             # Snap once on release so a held stick can continue through any angle.
-            cardinal = nearby_cardinal_deg(self.steer_target_turns * 360, constants.CARDINAL_SNAP_DEG)
+            cardinal = nearby_cardinal_deg(self.steer_target_turns * 360, driver.CARDINAL_SNAP_DEG)
             if cardinal is not None:
                 self.steer_target_turns = wrap_turns(cardinal / 360)
         self._manual_turning = left != 0.0

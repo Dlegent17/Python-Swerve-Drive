@@ -14,7 +14,7 @@ One person edits each file. Ask the owner when you need a change in theirs.
 | Files | `robot.py`, `subsystems/swerve/drivetrain.py`, `subsystems/swerve/swerve_module.py`, `simgui-ds.json` | `simulation/`, plus new `subsystems/swerve/odometry.py` and `subsystems/swerve/telemetry.py` |
 | Tests | Module commands, speed limiting, driver input | Four-module physics, chassis motion, odometry |
 
-Shared: `config/constants.py`, `swerve_kinematics.py` and the docs. Tell each other before editing them. Claude helps both sides with boilerplate, tests, debugging and unfamiliar APIs. Each owner writes the main logic for their part.
+Shared: `config/`, `hardware/`, `swerve_kinematics.py` and the docs. Tell each other before editing them. Claude helps both sides with boilerplate, tests, debugging and unfamiliar APIs. Each owner writes the main logic for their part.
 
 See the [structure proposal](STRUCTURE.md) for where new code should go.
 

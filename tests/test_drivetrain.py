@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 from phoenix6 import StatusCode, controls, signals
 from wpimath import Rotation2d, SwerveModuleVelocity
 
-from config import constants
+from config import driver, timing
+from config import swerve as swerve_config
 from robot import MyRobot, nearby_cardinal_deg
 from subsystems.swerve.drivetrain import Drivetrain
 from subsystems.swerve.swerve_module import SwerveModule
@@ -41,7 +42,7 @@ class CardinalSnapTests(unittest.TestCase):
         stick.get_left_y.return_value = 0.0
         stick.get_left_x.return_value = 0.0
         robot = MyRobot()
-        robot.teleop_init()
+        robot.teleop_start()
         robot.teleop_periodic()
         self.assertAlmostEqual(robot.steer_target_turns * 360, 84)
         stick.get_left_x.return_value = -1.0
@@ -68,7 +69,7 @@ class CardinalSnapTests(unittest.TestCase):
             stick.get_left_x.return_value = -0.95 * math.sin(math.radians(angle))
             robot.teleop_periodic()
             desired = module.set_desired_state.call_args.args[0]
-            self.assertAlmostEqual(desired.velocity, 0.95 * constants.MAX_DRIVE_SPEED_MPS)
+            self.assertAlmostEqual(desired.velocity, 0.95 * swerve_config.MAX_DRIVE_SPEED_MPS)
             return desired.angle.degrees()
 
         for angle, expected in [(10, 0), (14, 0), (17, 17), (14, 14), (80, 90),
@@ -96,7 +97,7 @@ class DrivetrainTests(unittest.TestCase):
             drive_config = module.drive_motor.configurator.apply.call_args.args[0]
             steer_config = module.steer_motor.configurator.apply.call_args.args[0]
             encoder_config = module.encoder.configurator.apply.call_args.args[0]
-            self.assertEqual(drive_config.feedback.sensor_to_mechanism_ratio, constants.DRIVE_GEAR_RATIO)
+            self.assertEqual(drive_config.feedback.sensor_to_mechanism_ratio, swerve_config.DRIVE_GEAR_RATIO)
             self.assertEqual(steer_config.feedback.feedback_remote_sensor_id, module.constants.encoder_can_id)
             self.assertEqual(steer_config.feedback.feedback_sensor_source, signals.FeedbackSensorSourceValue.REMOTE_CANCODER)
             self.assertEqual(encoder_config.magnet_sensor.magnet_offset, module.constants.encoder_offset_rotations)
@@ -113,7 +114,7 @@ class DrivetrainTests(unittest.TestCase):
         encoder.return_value = simulated_device()
         encoder.return_value.configurator.apply.return_value = StatusCode.ECU_IS_NOT_PRESENT
         with self.assertRaisesRegex(RuntimeError, "Configure CANcoder failed"):
-            SwerveModule(constants.FRONT_LEFT, "simulated bus")
+            SwerveModule(swerve_config.FRONT_LEFT, "simulated bus")
 
     def test_rotor_velocity_converts_to_meters_per_second(self):
         speed_mps = MyRobot.calculate_wheel_velocity(None, 65.12, 8.14, 0.1016)
@@ -126,7 +127,7 @@ class DriveControlTests(unittest.TestCase):
             patch("subsystems.swerve.swerve_module.hardware.TalonFX", side_effect=lambda *args: simulated_device()),
             patch("subsystems.swerve.swerve_module.hardware.CANcoder", side_effect=lambda *args: simulated_device()),
         ):
-            self.module = SwerveModule(constants.FRONT_LEFT, "simulated bus")
+            self.module = SwerveModule(swerve_config.FRONT_LEFT, "simulated bus")
         self.motor = self.module.drive_motor
 
     def test_wheel_feedback_is_already_geared(self):
@@ -134,7 +135,7 @@ class DriveControlTests(unittest.TestCase):
         signal.status = StatusCode.OK
         signal.value = -8.0
         self.assertAlmostEqual(
-            self.module.get_drive_velocity_mps(), -8.0 * math.pi * constants.WHEEL_DIAMETER_M
+            self.module.get_drive_velocity_mps(), -8.0 * math.pi * swerve_config.WHEEL_DIAMETER_M
         )
         signal.status = StatusCode.ECU_IS_NOT_PRESENT
         self.assertIsNone(self.module.get_drive_velocity_mps())
@@ -163,7 +164,7 @@ class DriveControlTests(unittest.TestCase):
                 steer = self.module.steer_motor.set_control.call_args.args[0]
                 drive = self.motor.set_control.call_args.args[0]
                 self.assertAlmostEqual(steer.position, target / 360)
-                self.assertAlmostEqual(drive.output, expected / constants.MAX_DRIVE_SPEED_MPS)
+                self.assertAlmostEqual(drive.output, expected / swerve_config.MAX_DRIVE_SPEED_MPS)
 
     def test_compensation_recovers_as_the_wheel_aligns(self):
         angle = self.module.encoder.get_absolute_position.return_value
@@ -226,7 +227,7 @@ class DriveControlTests(unittest.TestCase):
         angle.status = StatusCode.OK
         angle.value = 0.125
         robot = MyRobot()
-        robot.teleop_init()
+        robot.teleop_start()
 
         for y, expected in [(-0.6, 0.6), (-0.05, 0.0), (0.05, 0.0), (0.06, -0.06), (0.7, -0.7)]:
             with self.subTest(y=y):
@@ -240,7 +241,7 @@ class DriveControlTests(unittest.TestCase):
         self.motor.get_velocity.return_value.status = StatusCode.ECU_IS_NOT_PRESENT
         stick.get_left_x.return_value = -1.0
         robot.teleop_periodic()
-        step = constants.STEER_RATE_TURNS_PER_SEC * constants.LOOP_PERIOD_S
+        step = driver.STEER_RATE_TURNS_PER_SEC * timing.LOOP_PERIOD_S
         self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125 + step)
         # A resting controller produced about 11.4% horizontal input.
         for x in (0.03, 0.1141, -0.1141, 0.15, -0.15):
@@ -272,11 +273,11 @@ class DriveControlTests(unittest.TestCase):
         angle.value = -0.25
         robot.teleop_periodic()
         self.assertAlmostEqual(steer_control.call_args.args[0].position, -0.25)
-        robot.teleop_exit()
+        robot.teleop_end()
         assert_stopped()
-        robot.teleop_init()
+        robot.teleop_start()
         robot.teleop_periodic()
-        robot.disabled_init()
+        robot.disabled_start()
         assert_stopped()
         # A +179-degree target and a -179-degree sensor reading are two degrees apart.
         robot.steer_target_turns = 179 / 360
@@ -290,7 +291,7 @@ class DriveControlTests(unittest.TestCase):
         self.assertTrue(math.isnan(error.get()))
         robot.simulation_periodic()
         sim.assert_called_once_with(self.module)
-        sim.return_value.update.assert_called_once_with(constants.LOOP_PERIOD_S)
+        sim.return_value.update.assert_called_once_with(timing.LOOP_PERIOD_S)
         for other in (drivetrain.return_value.front_right, drivetrain.return_value.back_left, drivetrain.return_value.back_right):
             self.assertEqual(other.mock_calls, [])
 

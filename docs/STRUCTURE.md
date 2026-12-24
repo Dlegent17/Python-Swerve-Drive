@@ -1,6 +1,6 @@
 # Repository structure proposal
 
-Status: proposed December 24, 2026. Nothing here has been applied. The goal is to add an intake, arm or shooter during the 2027 season without rewriting the swerve code.
+Status: proposed December 24, 2026. Step 1 below is done on the `beta-upgrade-and-prep` branch. The rest has not been applied. The goal is to add an intake, arm or shooter during the 2027 season without rewriting the swerve code.
 
 ## What already works
 
@@ -28,7 +28,8 @@ robot.py                    Creates subsystems, binds buttons, handles modes
 config/
   can_ids.py                Every CAN ID on the robot
   swerve.py                 Swerve dimensions, gains and limits
-  controls.py               Controller ports, deadbands, snap angles
+  driver.py                 Controller deadbands, steering rate, snap angles
+  timing.py                 Loop period
 hardware/
   phoenix.py                Status checks and fresh device configs
 subsystems/
@@ -61,7 +62,7 @@ Write `Drivetrain` as a normal class with `drive()` and `stop()` first. Once fou
 
 ## Move to the 2027 beta first
 
-The project pins alpha packages. RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1 are now available. A temporary copy of commit 587e217 was tested against them on December 24:
+The project was pinned to alpha packages. RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1 replaced them. A temporary copy of commit 587e217 was tested against them on December 24:
 
 | Beta change | Effect here | Fix that worked |
 |---|---|---|
