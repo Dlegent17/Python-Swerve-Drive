@@ -1,5 +1,14 @@
 # Progress
 
+## December 24, 2026: schedule and project review
+
+- Moved the simulation target from January 1 to January 9, 2027 to match kickoff. Drafted a two-person [work plan](WORK_PLAN.md); Dylan owns control and Chetan owns simulation and position. Chetan has not reviewed the dates yet.
+- Reviewed the project without changing code. All 22 tests passed. Four simulated modules took about 1 ms per cycle, with one isolated 24 ms spike in 750 cycles, so the overrun warnings do not appear to come from steady physics load.
+- Full drive output reached 4.84 m/s in simulation against the 4 m/s reference, about 21% high.
+- With `steer_inverted=True`, simulated steering oscillated and never settled because the physics model ignores that setting. No module uses it today.
+- Combined driving and turning can request more than 4 m/s per wheel (5.89 m/s in one case). Limit the wheel speeds together in the next step.
+- Reviewed the repository structure and drafted a [proposal](STRUCTURE.md). Tested a temporary copy on RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1. It needs three fixes, two of which fail silently. With them, all 22 tests passed. The project still uses the alpha packages.
+
 ## Project organization
 
 Moved configuration to `config/`, swerve control and kinematics to `subsystems/swerve/`, physics to `simulation/`, and team guides to `docs/guides/`. The root `robot.py` is the simulator entry point. Earlier notes and guides use the previous paths.
