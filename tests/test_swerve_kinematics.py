@@ -3,7 +3,7 @@ import unittest
 
 from wpimath import ChassisVelocities
 
-from config import constants
+from config import swerve as swerve_config
 from subsystems.swerve.swerve_kinematics import build_kinematics, calculate_module_velocities
 
 
@@ -22,8 +22,8 @@ class SwerveKinematicsTests(unittest.TestCase):
 
     def test_counterclockwise_spin_points_corners_tangent(self):
         modules = calculate_module_velocities(0.0, 0.0, 1.0)
-        x = constants.TEST_WHEELBASE_M / 2
-        y = constants.TEST_TRACK_WIDTH_M / 2
+        x = swerve_config.TEST_WHEELBASE_M / 2
+        y = swerve_config.TEST_TRACK_WIDTH_M / 2
         angle = math.degrees(math.atan2(x, y))
         expected_angles = (180 - angle, angle, angle - 180, -angle)
         for module, expected in zip(modules, expected_angles, strict=True):

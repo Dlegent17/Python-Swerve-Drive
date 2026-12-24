@@ -1,6 +1,6 @@
 # Roadmap
 
-Target: functional modular swerve drivetrain **in simulation** by January 1, 2027. Hardware deployment is outside this roadmap.
+Target: functional modular swerve drivetrain **in simulation** by January 9, 2027 (kickoff). Hardware deployment is outside this roadmap. See the [work plan](WORK_PLAN.md) for owners and dates.
 
 1. **2027 Systemcore environment and device setup.** The pinned RobotPy and Phoenix previews start in disabled simulation with four modules and a gyro. Hardware deployment is outside this project.
 2. **One responsive drive component (verified in simulation).** Controller input drives the front-left physics model forward and in reverse. The simulator reports changing rotor feedback and wheel speed.

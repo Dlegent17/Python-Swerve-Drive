@@ -8,7 +8,7 @@ import ntcore
 from hal import RobotMode
 from wpilib.simulation import DriverStationSim, XboxControllerSim
 
-from config import constants
+from config import timing
 from robot import MyRobot
 
 
@@ -25,7 +25,7 @@ class FrontLeftSimulationTests(unittest.TestCase):
             for _ in range(count):
                 station.notify_new_data()
                 robot._loop_func()  # Dispatch mode transitions and all periodic callbacks.
-                time.sleep(constants.LOOP_PERIOD_S)  # Phoenix publishes signals asynchronously.
+                time.sleep(timing.LOOP_PERIOD_S)  # Phoenix publishes signals asynchronously.
 
         def disable():
             station.set_enabled(False)

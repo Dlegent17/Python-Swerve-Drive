@@ -1,6 +1,6 @@
 # Project development instructions
 
-This repository is an FRC Team 1474 learning and development project. The target is a functional, modular **simulation** of a swerve drivetrain by January 1, 2027. Hardware deployment and validation are separate, mentor-supervised work.
+This repository is an FRC Team 1474 learning and development project. The target is a functional, modular **simulation** of a swerve drivetrain by January 9, 2027 (kickoff). Hardware deployment and validation are separate, mentor-supervised work.
 
 ## Working together
 
