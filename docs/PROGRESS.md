@@ -1,5 +1,15 @@
 # Progress
 
+## December 31, 2026: chassis motion, simulated gyro, field display and odometry
+
+- `DrivetrainSim` now turns the measured wheel speeds and angles into robot motion, tracks the simulated position in `pose` and turns the simulated gyro. `get_heading()` follows the robot when it spins. It uses `add_yaw()` because `set_raw_yaw()` would overwrite a gyro angle set by a test.
+- `SwerveTelemetry` publishes each module's target speed and angle, or NaN when there is no target. `update_field(pose)` sends the robot to a `Field2d` display. This beta has no `SmartDashboard`, so it uses `telemetry.log`.
+- Added `SwerveOdometry` in `subsystems/swerve/odometry.py`. In its tests it stayed within about 10 mm and 0.01 degrees of the simulated position, compared after stopping. While turning, the gyro heading is one cycle old, about 2.3 degrees at 2 rad/s. Call `reset()` after zeroing the gyro.
+- All 56 tests passed with `unittest` and `robotpy test`. A temporary copy of the robot program with the field and odometry connected also handled full-stick driving, more than two full turns, disabling while moving and lost sensor readings. Wheel targets stayed at or below 4 m/s.
+- **Not connected yet:** `robot.py` does not call `update_field()` or `SwerveOdometry`, so the field does not appear in the simulator. The simulator window, keyboard and a physical controller were not tried.
+- **Known limitation:** if a module reading is lost while the robot is moving, the simulated position and gyro stop updating but the wheels keep rolling. In one test the simulated position and odometry ended 0.87 m apart.
+- The first enabled cycle took about 0.5 s and triggered the usual overrun warning. It was also slow before these changes (0.42 s). Later cycles took about 4 ms.
+
 ## December 31, 2026: saved targets and lost encoder in manual mode
 
 - Each `SwerveModule` now keeps `last_target`, the signed speed and angle it was last commanded through `set_desired_state()`. It is `None` when stopped and in manual front-left mode. Telemetry does not publish it yet.
@@ -25,6 +35,13 @@
 - In simulation, forward, left strafe and counterclockwise spin gave the expected wheel motion. A request for 4 m/s with a 5 rad/s turn kept every wheel target at or below 4 m/s.
 - All 33 tests passed, including six new ones. `robot.py` still drives only the front-left module, and a physical controller has not been used with this change.
 - Next, connect `drive()`, `DrivetrainSim` and `SwerveTelemetry` in `robot.py`.
+
+## December 24, 2026: four-module simulation and telemetry
+
+- Added `DrivetrainSim`, which runs the drive and steering physics for all four modules, and `SwerveTelemetry`, which publishes each module's measured speed and angle to the `Swerve` table. A missing reading is published as NaN.
+- All 27 tests passed, including three new ones. They check that all four modules drive and steer, that each corner publishes its own values, and that missing readings publish NaN.
+- In a separate simulation check, forward, left strafe and counterclockwise spin gave the expected wheel angles. Wheel speed was about 21% high before the drive scale fix below.
+- Chassis motion, simulated position, the simulated gyro and the field display were not started.
 
 ## December 24, 2026: drive velocity sign and scale
 
