@@ -1,5 +1,11 @@
 # Progress
 
+## December 31, 2026: position and heading feedback
+
+- Added `SwerveModule.get_position()` (wheel distance in meters and steering angle) and `Drivetrain.get_heading()` (counterclockwise positive). Both return `None` without valid feedback.
+- In simulation, wheel distance matched the wheel speed added up over one second, and the heading followed a simulated gyro yaw set by the test. Nothing turns the simulated gyro during driving yet; that belongs with chassis motion.
+- All 39 tests passed, including three new ones.
+
 ## December 31, 2026: four-wheel teleop
 
 - Teleop now drives all four modules, robot-relative: left stick for travel, right stick for rotation (up to 6 rad/s). Holding A stops the robot and switches to manual front-left mode. Losing the controller stops all four wheels.

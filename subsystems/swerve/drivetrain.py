@@ -1,7 +1,7 @@
 """Four swerve modules and their shared gyro."""
 
 from phoenix6 import CANBus, configs, hardware
-from wpimath import SwerveDrive4Kinematics
+from wpimath import Rotation2d, SwerveDrive4Kinematics
 
 from config import can_ids
 from config import swerve as swerve_config
@@ -24,6 +24,11 @@ class Drivetrain:
 
     def zero_heading(self) -> None:
         check_status(self.gyro.set_yaw(0.0), "Zero gyro heading")  # Degrees.
+
+    def get_heading(self) -> Rotation2d | None:
+        """Return the gyro heading, counterclockwise positive, or None without valid feedback."""
+        yaw = self.gyro.get_yaw()
+        return Rotation2d.from_degrees(yaw.value) if yaw.status.is_ok() else None
 
     def drive(self, vx_mps: float, vy_mps: float, omega_rad_per_s: float) -> None:
         """Command robot-relative motion. Forward, left and counterclockwise are positive."""

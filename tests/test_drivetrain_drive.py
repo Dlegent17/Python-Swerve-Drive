@@ -4,8 +4,9 @@ import math
 import time
 import unittest
 from contextlib import ExitStack, contextmanager
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+from phoenix6 import StatusCode
 from wpilib.simulation import DriverStationSim
 
 from config import swerve as swerve_config
@@ -138,6 +139,44 @@ class DrivetrainDriveTests(unittest.TestCase):
             self.sim.update(timing.LOOP_PERIOD_S)
             time.sleep(timing.LOOP_PERIOD_S)
         self.assert_wheel_motion(((0.0, 0.0),) * 4)
+
+    def test_position_tracks_wheel_distance_and_steering_angle(self):
+        # The signed distance should match the wheel speed added up over the same cycles.
+        self.drive_for(40, 0.0, 1.0, 0.0)  # Let steering reach 90 degrees first.
+        start = [module.get_position().distance for module in self.modules]
+        expected = [0.0] * 4
+        for _ in range(50):
+            self.drive_for(1, 0.0, 1.0, 0.0)
+            for index, module in enumerate(self.modules):
+                expected[index] += module.get_drive_velocity_mps() * timing.LOOP_PERIOD_S
+        for index, module in enumerate(self.modules):
+            with self.subTest(module=index):
+                position = module.get_position()
+                self.assertAlmostEqual(position.distance - start[index], expected[index], delta=0.05)
+                self.assertAlmostEqual(abs(expected[index]), 1.0, delta=0.05)
+                self.assertAlmostEqual(abs(position.angle.degrees()), 90, delta=2)
+
+    def test_position_is_none_without_valid_feedback(self):
+        module = self.drivetrain.front_left
+        self.drive_for(5, 0.0, 0.0, 0.0)
+        self.assertIsNotNone(module.get_position())
+        with patch.object(module, "get_steer_angle_turns", return_value=None):
+            self.assertIsNone(module.get_position())
+        bad_motor = MagicMock()
+        bad_motor.get_position.return_value.status = StatusCode.ECU_IS_NOT_PRESENT
+        with patch.object(module, "drive_motor", bad_motor):
+            self.assertIsNone(module.get_position())
+
+    def test_heading_follows_the_gyro_counterclockwise(self):
+        for yaw_deg in (90.0, -45.0):
+            with self.subTest(yaw=yaw_deg):
+                self.drivetrain.gyro.sim_state.set_raw_yaw(yaw_deg)
+                self.drive_for(10, 0.0, 0.0, 0.0)
+                self.assertAlmostEqual(self.drivetrain.get_heading().degrees(), yaw_deg, delta=0.5)
+        bad_gyro = MagicMock()
+        bad_gyro.get_yaw.return_value.status = StatusCode.ECU_IS_NOT_PRESENT
+        with patch.object(self.drivetrain, "gyro", bad_gyro):
+            self.assertIsNone(self.drivetrain.get_heading())
 
 
 if __name__ == "__main__":

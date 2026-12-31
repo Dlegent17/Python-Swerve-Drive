@@ -3,7 +3,7 @@
 import math
 
 from phoenix6 import CANBus, controls, hardware, signals
-from wpimath import Rotation2d, SwerveModuleVelocity
+from wpimath import Rotation2d, SwerveModulePosition, SwerveModuleVelocity
 
 from config import swerve as swerve_config
 from hardware.phoenix import check_status, new_cancoder_config, new_talon_fx_config
@@ -35,6 +35,16 @@ class SwerveModule:
             return None
         # Phoenix already applies the gear ratio and reports wheel rotations/s.
         return velocity.value * math.pi * swerve_config.WHEEL_DIAMETER_M
+
+    def get_position(self) -> SwerveModulePosition | None:
+        """Return wheel distance in meters and steering angle, or None without valid feedback."""
+        wheel_turns = self.drive_motor.get_position()
+        steer_turns = self.get_steer_angle_turns()
+        if not wheel_turns.status.is_ok() or steer_turns is None:
+            return None
+        # Phoenix already applies the gear ratio and reports wheel rotations.
+        distance_m = wheel_turns.value * math.pi * swerve_config.WHEEL_DIAMETER_M
+        return SwerveModulePosition(distance_m, Rotation2d.from_rotations(steer_turns))
 
     def set_drive_output(self, output: float) -> None:
         """Request a signed fraction of the available drive voltage."""
