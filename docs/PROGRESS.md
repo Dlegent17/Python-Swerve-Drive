@@ -1,5 +1,12 @@
 # Progress
 
+## December 31, 2026: four-wheel teleop
+
+- Teleop now drives all four modules, robot-relative: left stick for travel, right stick for rotation (up to 6 rad/s). Holding A stops the robot and switches to manual front-left mode. Losing the controller stops all four wheels.
+- `robot.py` now runs `DrivetrainSim` and publishes the `Swerve` telemetry table.
+- Keyboard map: W/S and A/D travel, E/R rotation, M for the A button. Rotation now returns to center on release. The keyboard map and a physical controller have not been tried in the simulator window.
+- All 36 tests passed, including three new teleop tests. Cardinal snapping is not used in four-wheel driving; `_drive_in_direction` remains only for its tests.
+
 ## December 31, 2026: four-wheel drive and stop commands
 
 - Added `Drivetrain.drive()` and `Drivetrain.stop()`. `drive()` calculates four targets, limits them together to 4 m/s and commands each module. If a module loses its steering angle or a command fails, all four are told to stop. `stop()` tries every module before raising the first error.

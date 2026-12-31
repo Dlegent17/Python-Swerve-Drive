@@ -1,33 +1,34 @@
 # Python Swerve Drive
 
-RobotPy simulation project for a four-module swerve drivetrain targeting the 2027 Systemcore. All four modules are configured. The front-left module has working drive and steering physics.
+RobotPy simulation project for a four-module swerve drivetrain targeting the 2027 Systemcore. All four modules respond to teleop in simulation. Driving is robot-relative.
+
+## Driving all four modules
+
+Enable **Teleoperated** in the simulated Driver Station with a controller on joystick port 0. **Keyboard 0** is assigned by the saved layout.
+
+| Action | Xbox | Keyboard |
+|---|---|---|
+| Forward / back | Left stick | W / S |
+| Strafe left / right | Left stick | A / D |
+| Turn left / right | Right stick | E / R |
+| Manual front-left mode | Hold A | Hold M |
+
+Watch the `Swerve` table in NetworkTables for each module's measured speed and angle. A wheel can show a negative speed with its angle turned 180 degrees, because optimization reverses a wheel instead of turning it around. Full right stick requests `MAX_ROTATION_RAD_PER_S` from `config/driver.py`. Wheel speeds are limited together to 4 m/s.
 
 ## Testing the front-left module
 
+Hold Xbox **A** (or **M** on the keyboard) for every step in this section. The other three modules stay stopped.
+
 1. Run the simulator from the project directory using the command below. Select **Teleoperated** and **Enable** in the simulated Driver Station.
-2. The saved simulator layout assigns **Keyboard 0** to joystick port 0. Use **W/S** for forward/reverse and **A/D** for counterclockwise/clockwise steering. To use a physical Xbox controller, assign it to joystick port 0 and use the left stick. Inputs within 5% of center on left Y and 15% on left X are treated as zero. The larger horizontal deadband filters steering drift in both modes.
+2. The saved simulator layout assigns **Keyboard 0** to joystick port 0. Use **W/S** for forward/reverse and **A/D** for counterclockwise/clockwise steering. To use a physical Xbox controller, assign it to joystick port 0 and use the left stick. Inputs within 5% of center on left Y and 15% on left X are treated as zero. The larger horizontal deadband filters steering drift.
    Under `Steer`, compare `Raw Stick X` (positive right) and `Steering Input` (positive left after the deadband). The filtered value should read zero at rest. `Drive/Joystick Input` displays forward/reverse only.
 3. Watch `Drive/Measured Velocity (m/s)` in NetworkTables. Drive input requests a fraction of the supply voltage. Positive and negative input should give positive and negative measured speed.
 4. Watch `Steer/Target Angle (deg)`, `Steer/Measured Angle (deg)` and `Steer/Angle Error (deg)`. Full sideways input changes the target by 90 degrees per second. When you release horizontal steering within 12 degrees of 0, 90, -90 or 180 degrees, the target snaps to that heading. Hold the stick to turn through it. Other angles stay where you release the stick. The absolute encoder wraps at half a turn, so use the wrapped error to compare angles near 180 degrees.
 5. Disable the robot or disconnect the controller. Drive requests zero, steering goes neutral and the target displays NaN. On enable or reconnection the target starts at the measured angle.
 
-The wheel speed reference uses the project's educational 4 m/s maximum. The drive physics use the 8.14 rotor-to-wheel ratio. Hardware settings and dimensions are unverified. Chassis motion and coordinated control are future milestones.
+The wheel speed reference uses the project's educational 4 m/s maximum. The drive physics use the 8.14 rotor-to-wheel ratio. Hardware settings and dimensions are unverified. Chassis motion and field-relative control are future milestones.
 
-## Testing optimization with the Xbox controller
-
-In simulated teleop, hold the Xbox **A button** and point the left stick in the direction you want the front-left wheel to travel. Stick distance requests speed. Center the stick to stop and hold the last steering target. Release A to resume manual steering. Keyboard A still steers left in the saved keyboard layout.
-
-Aim within 12 degrees of forward, left, back or right to snap to that travel direction. Move more than 16 degrees away to release it, or center the stick to reset the snap. These angles apply after the stick deadbands. Tune `CARDINAL_SNAP_DEG` and `CARDINAL_RELEASE_DEG` in `config/driver.py`. The requested travel direction can differ from the steering target because optimization can reverse the wheel.
-
-Start with the wheel facing forward. Hold A and pull the stick straight back. The requested direction is 180 degrees, the steering target stays near zero, and the drive velocity becomes negative. Then point the stick diagonally back and left. For a 135-degree request the wheel steers to about -45 degrees and drives in reverse.
-
-Compare these NetworkTables entries while holding A.
-
-- `Steer/Requested Angle (deg)` shows the direction from kinematics. `Steer/Target Angle (deg)` shows the optimized steering command. With the stick centered there is no requested travel direction.
-- `Drive/Desired Velocity (m/s)` shows the requested speed with the wheel's direction. It is negative when optimization reverses the wheel instead of turning it around. `Drive/Compensated Velocity (m/s)` shows the signed speed reference after optimization and cosine scaling. These values can change quickly, so plot them to see the transition.
-- `Drive/Measured Velocity (m/s)` comes from simulated wheel feedback. Open-loop motor output uses the compensated reference divided by `DRIVE_FULL_OUTPUT_SPEED_MPS`, the unloaded wheel speed at full output in simulation (4.84 m/s). Actual speed can differ from the reference.
-
-In manual mode, the requested direction and compensated speed display NaN. Only the front-left module receives commands in both modes.
+In manual mode, `Drive/Desired Velocity (m/s)` shows the requested speed, while the requested direction and compensated speed display NaN. All three display NaN during four-wheel driving. Open-loop motor output divides the speed reference by `DRIVE_FULL_OUTPUT_SPEED_MPS`, the unloaded wheel speed at full output in simulation (4.84 m/s). Actual speed can differ from the reference.
 
 ## Environment and simulation
 

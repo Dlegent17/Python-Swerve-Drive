@@ -5,9 +5,10 @@ import wpilib
 
 from config import driver, timing
 from config import swerve as swerve_config
-from simulation.module_sim import ModuleSim
+from simulation.drivetrain_sim import DrivetrainSim
 from subsystems.swerve.swerve_kinematics import calculate_module_velocities
 from subsystems.swerve.drivetrain import Drivetrain
+from subsystems.swerve.telemetry import SwerveTelemetry
 
 
 def wrap_turns(turns: float) -> float:
@@ -33,7 +34,9 @@ class MyRobot(wpilib.TimedRobot):
         self.controller.set_left_x_deadband(0.0)
         self.controller.set_left_y_deadband(0.0)
         self.drivetrain = Drivetrain()
-        self.front_left_sim = ModuleSim(self.drivetrain.front_left)
+        self.drivetrain_sim = DrivetrainSim(self.drivetrain)
+        self.swerve_telemetry = SwerveTelemetry(self.drivetrain)
+        self._manual_mode = False
         self.steer_target_turns = None
         self._manual_turning = False
         self._snapped_heading_deg = None
@@ -54,14 +57,15 @@ class MyRobot(wpilib.TimedRobot):
         print("Robot initialized successfully!")
 
     def simulation_periodic(self):
-        self.front_left_sim.update(timing.LOOP_PERIOD_S)
+        self.drivetrain_sim.update(timing.LOOP_PERIOD_S)
 
     def teleop_start(self):
         self.steer_target_turns = self.drivetrain.front_left.get_steer_angle_turns()
         print("Teleop Start")
 
-    def _stop_front_left(self):
-        self.drivetrain.front_left.stop()
+    def _stop_all(self):
+        self.drivetrain.stop()
+        self._manual_mode = False
         self.steer_target_turns = None
         self._manual_turning = False
         self._snapped_heading_deg = None
@@ -73,13 +77,14 @@ class MyRobot(wpilib.TimedRobot):
         self._requested_angle_pub.set(math.nan)
 
     def teleop_end(self):
-        self._stop_front_left()
+        self._stop_all()
 
     def disabled_start(self):
-        self._stop_front_left()
+        self._stop_all()
         print("Robot Disabled")
 
     def robot_periodic(self):
+        self.swerve_telemetry.update()
         module = self.drivetrain.front_left
         speed_mps = module.get_drive_velocity_mps()
         self._measured_vel_pub.set(math.nan if speed_mps is None else speed_mps)
@@ -95,7 +100,7 @@ class MyRobot(wpilib.TimedRobot):
 
     def teleop_periodic(self):
         if not self.controller.is_connected():
-            self._stop_front_left()
+            self._stop_all()
             return
 
         forward = self.apply_deadband(-self.controller.get_left_y(), driver.JOYSTICK_DEADBAND)
@@ -104,12 +109,20 @@ class MyRobot(wpilib.TimedRobot):
         self._raw_x_pub.set(raw_x)
         self._steer_input_pub.set(left)
         self._joystick_pub.set(forward)
-        if self.controller.get_a_button():
-            self._manual_turning = False
-            self._drive_in_direction(forward, left)
-        else:
-            self._snapped_heading_deg = None
+        # Pushing the stick right is positive, but counterclockwise rotation is positive.
+        turn = self.apply_deadband(-self.controller.get_right_x(), driver.ROTATION_DEADBAND)
+
+        manual = self.controller.get_a_button()
+        if manual and not self._manual_mode:
+            # Manual mode only commands front-left, so stop the other three first.
+            self.drivetrain.stop()
+        self._manual_mode = manual
+
+        if manual:
             self._drive_manual(forward, left)
+        else:
+            self._manual_turning = False
+            self._drive_four_wheels(forward, left, turn)
 
     def _drive_in_direction(self, forward, left):
         """Use the front-left kinematics target for a pure translation."""
@@ -153,6 +166,23 @@ class MyRobot(wpilib.TimedRobot):
         reversed_drive = (desired.angle - command.angle).cos() < 0
         self._desired_vel_pub.set(-desired.velocity if reversed_drive else desired.velocity)
         self._compensated_vel_pub.set(command.velocity)
+
+    def _drive_four_wheels(self, forward, left, turn):
+        """Convert filtered stick input to robot-relative motion for all four modules."""
+        # Limit diagonal stick input to the same speed as a straight command.
+        magnitude = math.hypot(forward, left)
+        scale = swerve_config.MAX_DRIVE_SPEED_MPS / max(1.0, magnitude)
+        self.drivetrain.drive(
+            forward * scale,
+            left * scale,
+            turn * driver.MAX_ROTATION_RAD_PER_S,
+        )
+        # Manual mode must start from the measured angle, not an old target.
+        self.steer_target_turns = None
+        # These topics describe front-left manual control only.
+        self._desired_vel_pub.set(math.nan)
+        self._compensated_vel_pub.set(math.nan)
+        self._requested_angle_pub.set(math.nan)
 
     def _drive_manual(self, forward, left):
         module = self.drivetrain.front_left

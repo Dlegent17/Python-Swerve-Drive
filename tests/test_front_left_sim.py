@@ -15,6 +15,9 @@ from robot import MyRobot
 class FrontLeftSimulationTests(unittest.TestCase):
     def test_drive_and_steering_follow_the_controller(self):
         robot = MyRobot()
+        # Teleop now drives four wheels unless A is held. Keep checking the single-module
+        # direction control here by using it in place of four-wheel driving.
+        robot._drive_four_wheels = lambda forward, left, turn: robot._drive_in_direction(forward, left)
         module = robot.drivetrain.front_left
         stick = XboxControllerSim(robot.controller)
         station = DriverStationSim
@@ -41,7 +44,7 @@ class FrontLeftSimulationTests(unittest.TestCase):
         steer = ntcore.NetworkTableInstance.get_default().get_table("Steer")
         requested = steer.get_double_topic("Requested Angle (deg)").subscribe(math.nan)
         compensated = drive.get_double_topic("Compensated Velocity (m/s)").subscribe(math.nan)
-        stick.set_a_button(True)
+        stick.set_a_button(False)
         stick.set_left_y(0.25)
         stick.set_left_x(-math.sqrt(3) / 4)
         tick(1)
@@ -86,7 +89,7 @@ class FrontLeftSimulationTests(unittest.TestCase):
         tick(40)
         self.assertAlmostEqual(requested.get(), 0.0)
         self.assertAlmostEqual(module.get_steer_angle_turns(), 0.0, delta=0.01)
-        stick.set_a_button(False)
+        stick.set_a_button(True)  # Manual front-left mode
         stick.set_left_y(-0.5)
         stick.set_left_x(-1.0)
         tick(46)  # Release around 83 degrees and settle at 90.
