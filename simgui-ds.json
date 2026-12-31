@@ -9,13 +9,11 @@
       "incKey": 564
     }, {
       "decKey": 550,
-      "decayRate": 0,
-      "incKey": 563,
-      "keyRate": 0.01
+      "incKey": 563
     }],
     "axisCount": 3,
     "buttonCount": 4,
-    "buttonKeys": [-1, -1, -1, -1],
+    "buttonKeys": [558, -1, -1, -1],
     "povConfig": [{
       "key0": 328,
       "key135": 323,

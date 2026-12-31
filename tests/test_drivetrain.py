@@ -30,15 +30,17 @@ class CardinalSnapTests(unittest.TestCase):
             self.assertIsNone(nearby_cardinal_deg(heading + 13, 12))
         self.assertIsNone(nearby_cardinal_deg(45, 12))
 
-    @patch("robot.ModuleSim")
+    @patch("robot.SwerveTelemetry")
+    @patch("robot.DrivetrainSim")
     @patch("robot.Drivetrain")
     @patch("robot.wpilib.XboxController")
-    def test_manual_only_snaps_on_release(self, controller, drivetrain, sim):
+    def test_manual_only_snaps_on_release(self, controller, drivetrain, sim, telemetry):
         module = drivetrain.return_value.front_left
         module.get_steer_angle_turns.return_value = 84 / 360
         stick = controller.return_value
         stick.is_connected.return_value = True
-        stick.get_a_button.return_value = False
+        stick.get_a_button.return_value = True  # Manual front-left mode
+        stick.get_right_x.return_value = 0.0
         stick.get_left_y.return_value = 0.0
         stick.get_left_x.return_value = 0.0
         robot = MyRobot()
@@ -53,21 +55,19 @@ class CardinalSnapTests(unittest.TestCase):
         robot.teleop_periodic()
         module.set_steer_angle_turns.assert_called_with(0.25)
 
-    @patch("robot.ModuleSim")
+    @patch("robot.SwerveTelemetry")
+    @patch("robot.DrivetrainSim")
     @patch("robot.Drivetrain")
     @patch("robot.wpilib.XboxController")
-    def test_direction_snap_preserves_speed_and_releases_cleanly(self, controller, drivetrain, sim):
+    def test_direction_snap_preserves_speed_and_releases_cleanly(self, controller, drivetrain, sim, telemetry):
         module = drivetrain.return_value.front_left
         module.set_desired_state.side_effect = lambda desired: desired
-        stick = controller.return_value
-        stick.is_connected.return_value = True
-        stick.get_a_button.return_value = True
         robot = MyRobot()
 
         def aim(angle):
-            stick.get_left_y.return_value = -0.95 * math.cos(math.radians(angle))
-            stick.get_left_x.return_value = -0.95 * math.sin(math.radians(angle))
-            robot.teleop_periodic()
+            # Teleop no longer uses this method, so call it directly.
+            heading_rad = math.radians(angle)
+            robot._drive_in_direction(0.95 * math.cos(heading_rad), 0.95 * math.sin(heading_rad))
             desired = module.set_desired_state.call_args.args[0]
             self.assertAlmostEqual(desired.velocity, 0.95 * swerve_config.MAX_DRIVE_SPEED_MPS)
             return desired.angle.degrees()
@@ -76,9 +76,7 @@ class CardinalSnapTests(unittest.TestCase):
                                 (104, 90), (45, 45), (-100, -90), (170, 180), (-166, 180)]:
             with self.subTest(angle=angle):
                 self.assertAlmostEqual(math.remainder(aim(angle) - expected, 360), 0)
-        stick.get_left_x.return_value = 0.0
-        stick.get_left_y.return_value = 0.0
-        robot.teleop_periodic()
+        robot._drive_in_direction(0.0, 0.0)
         self.assertAlmostEqual(aim(166), 166)
 
 
@@ -214,15 +212,18 @@ class DriveControlTests(unittest.TestCase):
             self.module.stop()
         self.assertEqual(self.motor.set_control.call_args.args[0].output, 0.0)
 
-    @patch("robot.ModuleSim")
+    @patch("robot.SwerveTelemetry")
+    @patch("robot.DrivetrainSim")
     @patch("robot.Drivetrain")
     @patch("robot.wpilib.XboxController")
-    def test_front_left_tracks_live_input_and_stops(self, controller, drivetrain, sim):
+    def test_front_left_tracks_live_input_and_stops(self, controller, drivetrain, sim, telemetry):
         drivetrain.return_value.front_left = self.module
+        drivetrain.return_value.stop.side_effect = self.module.stop
         stick = controller.return_value
         stick.is_connected.return_value = True
         stick.get_left_x.return_value = 0.0
-        stick.get_a_button.return_value = False
+        stick.get_a_button.return_value = True  # Manual front-left mode
+        stick.get_right_x.return_value = 0.0
         angle = self.module.encoder.get_absolute_position.return_value
         angle.status = StatusCode.OK
         angle.value = 0.125
@@ -294,7 +295,7 @@ class DriveControlTests(unittest.TestCase):
         robot.robot_periodic()
         self.assertTrue(math.isnan(error.get()))
         robot.simulation_periodic()
-        sim.assert_called_once_with(self.module)
+        sim.assert_called_once_with(drivetrain.return_value)
         sim.return_value.update.assert_called_once_with(timing.LOOP_PERIOD_S)
         for other in (drivetrain.return_value.front_right, drivetrain.return_value.back_left, drivetrain.return_value.back_right):
             self.assertEqual(other.mock_calls, [])

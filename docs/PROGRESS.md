@@ -1,5 +1,31 @@
 # Progress
 
+## December 31, 2026: saved targets and lost encoder in manual mode
+
+- Each `SwerveModule` now keeps `last_target`, the signed speed and angle it was last commanded through `set_desired_state()`. It is `None` when stopped and in manual front-left mode. Telemetry does not publish it yet.
+- Manual front-left mode now stops the module when the CANcoder reading is lost. It resumes from the measured angle when the reading returns. Four-wheel driving already stopped all modules in this case.
+- All 42 tests passed in simulation, including three new ones.
+
+## December 31, 2026: position and heading feedback
+
+- Added `SwerveModule.get_position()` (wheel distance in meters and steering angle) and `Drivetrain.get_heading()` (counterclockwise positive). Both return `None` without valid feedback.
+- In simulation, wheel distance matched the wheel speed added up over one second, and the heading followed a simulated gyro yaw set by the test. Nothing turns the simulated gyro during driving yet; that belongs with chassis motion.
+- All 39 tests passed, including three new ones.
+
+## December 31, 2026: four-wheel teleop
+
+- Teleop now drives all four modules, robot-relative: left stick for travel, right stick for rotation (up to 6 rad/s). Holding A stops the robot and switches to manual front-left mode. Losing the controller stops all four wheels.
+- `robot.py` now runs `DrivetrainSim` and publishes the `Swerve` telemetry table.
+- Keyboard map: W/S and A/D travel, E/R rotation, M for the A button. Rotation now returns to center on release. The keyboard map and a physical controller have not been tried in the simulator window.
+- All 36 tests passed, including three new teleop tests. Cardinal snapping is not used in four-wheel driving; `_drive_in_direction` remains only for its tests.
+
+## December 31, 2026: four-wheel drive and stop commands
+
+- Added `Drivetrain.drive()` and `Drivetrain.stop()`. `drive()` calculates four targets, limits them together to 4 m/s and commands each module. If a module loses its steering angle or a command fails, all four are told to stop. `stop()` tries every module before raising the first error.
+- In simulation, forward, left strafe and counterclockwise spin gave the expected wheel motion. A request for 4 m/s with a 5 rad/s turn kept every wheel target at or below 4 m/s.
+- All 33 tests passed, including six new ones. `robot.py` still drives only the front-left module, and a physical controller has not been used with this change.
+- Next, connect `drive()`, `DrivetrainSim` and `SwerveTelemetry` in `robot.py`.
+
 ## December 24, 2026: drive velocity sign and scale
 
 - With Xbox A held, moving the stick from full left to full right correctly reversed the wheel, but Desired Velocity stayed at +4 m/s. It now takes the wheel's sign after optimization, so it can be compared with Measured Velocity.
