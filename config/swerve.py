@@ -37,7 +37,10 @@ TEST_TRACK_WIDTH_M = 0.527  # Left to right
 # Motor rotor rotations per wheel rotation, not a physical specification.
 DRIVE_GEAR_RATIO = 8.14
 WHEEL_DIAMETER_M = 0.1016
-MAX_DRIVE_SPEED_MPS = 4.0
+MAX_DRIVE_SPEED_MPS = 4.0  # Fastest speed the driver can request
+# Unloaded wheel speed at 100% output, measured in simulation. Re-measure on real hardware
+# and whenever the motor, gear ratio or wheel diameter changes.
+DRIVE_FULL_OUTPUT_SPEED_MPS = 4.84
 DRIVE_SUPPLY_CURRENT_LIMIT_A = 40.0
 DRIVE_STATOR_CURRENT_LIMIT_A = 60.0
 # Example gains for the educational P/D calculations.

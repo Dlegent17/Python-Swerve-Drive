@@ -45,6 +45,10 @@ class SwerveModule:
             f"Set drive output (CAN {self.constants.drive_can_id})",
         )
 
+    def set_drive_velocity_mps(self, velocity_mps: float) -> None:
+        """Request a signed wheel speed. Open loop, so load can slow the wheel."""
+        self.set_drive_output(velocity_mps / swerve_config.DRIVE_FULL_OUTPUT_SPEED_MPS)
+
     def set_desired_state(self, desired: SwerveModuleVelocity) -> SwerveModuleVelocity | None:
         """Apply one kinematics target and return the compensated request for telemetry.
 
@@ -66,8 +70,7 @@ class SwerveModule:
         compensated = optimized.cosine_scale(current)
         try:
             self.set_steer_angle_turns(compensated.angle.radians() / math.tau)
-            # Drive is open loop. Convert the signed speed reference to a duty cycle.
-            self.set_drive_output(compensated.velocity / swerve_config.MAX_DRIVE_SPEED_MPS)
+            self.set_drive_velocity_mps(compensated.velocity)
         except RuntimeError:
             # A failed request could leave the previous cycle's output active.
             self.stop()

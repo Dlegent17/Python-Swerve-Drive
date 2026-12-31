@@ -164,7 +164,7 @@ class DriveControlTests(unittest.TestCase):
                 steer = self.module.steer_motor.set_control.call_args.args[0]
                 drive = self.motor.set_control.call_args.args[0]
                 self.assertAlmostEqual(steer.position, target / 360)
-                self.assertAlmostEqual(drive.output, expected / swerve_config.MAX_DRIVE_SPEED_MPS)
+                self.assertAlmostEqual(drive.output, expected / swerve_config.DRIVE_FULL_OUTPUT_SPEED_MPS)
 
     def test_compensation_recovers_as_the_wheel_aligns(self):
         angle = self.module.encoder.get_absolute_position.return_value
@@ -233,7 +233,11 @@ class DriveControlTests(unittest.TestCase):
             with self.subTest(y=y):
                 stick.get_left_y.return_value = y
                 robot.teleop_periodic()
-                self.assertEqual(self.motor.set_control.call_args.args[0].output, expected)
+                speed_mps = expected * swerve_config.MAX_DRIVE_SPEED_MPS
+                self.assertAlmostEqual(
+                    self.motor.set_control.call_args.args[0].output,
+                    speed_mps / swerve_config.DRIVE_FULL_OUTPUT_SPEED_MPS,
+                )
 
         steer_control = self.module.steer_motor.set_control
         self.assertAlmostEqual(steer_control.call_args.args[0].position, 0.125)

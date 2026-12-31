@@ -53,6 +53,22 @@ class FrontLeftSimulationTests(unittest.TestCase):
         self.assertAlmostEqual(compensated.get(), -2.0, delta=0.1)
         self.assertLess(module.get_drive_velocity_mps(), -0.2)
 
+        # Push full left, then full right. From -60 degrees the nearest sideways angle is -90,
+        # so left drives in reverse. Right keeps the same angle and drives forward.
+        desired = drive.get_double_topic("Desired Velocity (m/s)").subscribe(math.nan)
+        stick.set_left_y(0.0)
+        for x, speed in ((-1.0, -4.0), (1.0, 4.0)):
+            stick.set_left_x(x)
+            tick(60)
+            self.assertAlmostEqual(desired.get(), speed)
+            self.assertAlmostEqual(compensated.get(), speed, delta=0.05)
+            self.assertAlmostEqual(module.get_drive_velocity_mps(), speed, delta=0.1)
+            self.assertAlmostEqual(module.get_steer_angle_turns(), -0.25, delta=0.01)
+        # Return to the original heading for the drift check.
+        stick.set_left_y(0.25)
+        stick.set_left_x(-math.sqrt(3) / 4)
+        tick(40)
+
         stick.set_left_y(0.0)
         raw_x = steer.get_double_topic("Raw Stick X").subscribe(math.nan)
         steering_input = steer.get_double_topic("Steering Input").subscribe(math.nan)
