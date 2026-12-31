@@ -1,5 +1,12 @@
 # Progress
 
+## December 31, 2026: four-wheel drive and stop commands
+
+- Added `Drivetrain.drive()` and `Drivetrain.stop()`. `drive()` calculates four targets, limits them together to 4 m/s and commands each module. If a module loses its steering angle or a command fails, all four are told to stop. `stop()` tries every module before raising the first error.
+- In simulation, forward, left strafe and counterclockwise spin gave the expected wheel motion. A request for 4 m/s with a 5 rad/s turn kept every wheel target at or below 4 m/s.
+- All 33 tests passed, including six new ones. `robot.py` still drives only the front-left module, and a physical controller has not been used with this change.
+- Next, connect `drive()`, `DrivetrainSim` and `SwerveTelemetry` in `robot.py`.
+
 ## December 24, 2026: drive velocity sign and scale
 
 - With Xbox A held, moving the stick from full left to full right correctly reversed the wheel, but Desired Velocity stayed at +4 m/s. It now takes the wheel's sign after optimization, so it can be compared with Measured Velocity.
