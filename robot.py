@@ -142,18 +142,23 @@ class MyRobot(wpilib.TimedRobot):
         desired = calculate_module_velocities(forward * scale, left * scale, 0.0)[0]
         command = self.drivetrain.front_left.set_desired_state(desired)
         self._requested_angle_pub.set(desired.angle.degrees())
-        self._desired_vel_pub.set(desired.velocity)
         if command is None:
             self.steer_target_turns = None
+            self._desired_vel_pub.set(desired.velocity)
             self._compensated_vel_pub.set(0.0)
             return
         self.steer_target_turns = wrap_turns(command.angle.radians() / math.tau)
+        # Optimization can reverse the wheel instead of turning it around. Show that sign
+        # so desired and measured velocity can be compared directly.
+        reversed_drive = (desired.angle - command.angle).cos() < 0
+        self._desired_vel_pub.set(-desired.velocity if reversed_drive else desired.velocity)
         self._compensated_vel_pub.set(command.velocity)
 
     def _drive_manual(self, forward, left):
         module = self.drivetrain.front_left
-        module.set_drive_output(forward)
-        self._desired_vel_pub.set(self.calculate_drive_speed(forward, swerve_config.MAX_DRIVE_SPEED_MPS))
+        desired_mps = self.calculate_drive_speed(forward, swerve_config.MAX_DRIVE_SPEED_MPS)
+        module.set_drive_velocity_mps(desired_mps)
+        self._desired_vel_pub.set(desired_mps)
         self._requested_angle_pub.set(math.nan)
         self._compensated_vel_pub.set(math.nan)
 

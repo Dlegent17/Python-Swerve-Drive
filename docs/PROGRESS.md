@@ -1,5 +1,11 @@
 # Progress
 
+## December 24, 2026: drive velocity sign and scale
+
+- With Xbox A held, moving the stick from full left to full right correctly reversed the wheel, but Desired Velocity stayed at +4 m/s. It now takes the wheel's sign after optimization, so it can be compared with Measured Velocity.
+- Drive output assumed full output gave 4 m/s, but the simulated wheel reached 4.84 m/s. Output now uses `DRIVE_FULL_OUTPUT_SPEED_MPS` in both driving modes. Measured speed settled at 4.00 and -4.00 m/s in the left-to-right check. This is still open loop, so load would slow a real wheel.
+- A new check drives full left and full right with simulated stick input. All 24 tests passed. A physical controller has not been used with this change.
+
 ## December 24, 2026: 2027 beta upgrade and shared code
 
 - Moved to RobotPy 2027.1.0b1 and Phoenix 6 27.0.0b1. Renamed the mode methods to `teleop_start`, `teleop_end` and `disabled_start`, and replaced the removed physics function.

@@ -49,7 +49,7 @@ Also decide what happens to manual front-left steering. Suggestion: keep it as a
 
 ### 3. Field-relative driving and odometry (by January 4)
 
-- **Dylan:** Rotate driver requests by the gyro heading and add a button to reset the heading. Correct the drive speed scaling, which currently runs about 21% fast in simulation.
+- **Dylan:** Rotate driver requests by the gyro heading and add a button to reset the heading. (Drive speed scaling was corrected on December 24.)
 - **Chetan:** Add WPILib odometry from the gyro and module positions. Compare it with the simulated position.
 - **Joint check:** After turning 90 degrees, pushing the stick forward still moves the robot away from the driver. Odometry matches the simulated position within a tolerance you choose together.
 

@@ -24,8 +24,8 @@ Start with the wheel facing forward. Hold A and pull the stick straight back. Th
 Compare these NetworkTables entries while holding A.
 
 - `Steer/Requested Angle (deg)` shows the direction from kinematics. `Steer/Target Angle (deg)` shows the optimized steering command. With the stick centered there is no requested travel direction.
-- `Drive/Desired Velocity (m/s)` shows the original speed. `Drive/Compensated Velocity (m/s)` shows the signed speed reference after optimization and cosine scaling. These values can change quickly, so plot them to see the transition.
-- `Drive/Measured Velocity (m/s)` comes from simulated wheel feedback. Open-loop motor output uses the compensated reference divided by the educational 4 m/s maximum. Actual speed can differ from the reference.
+- `Drive/Desired Velocity (m/s)` shows the requested speed with the wheel's direction. It is negative when optimization reverses the wheel instead of turning it around. `Drive/Compensated Velocity (m/s)` shows the signed speed reference after optimization and cosine scaling. These values can change quickly, so plot them to see the transition.
+- `Drive/Measured Velocity (m/s)` comes from simulated wheel feedback. Open-loop motor output uses the compensated reference divided by `DRIVE_FULL_OUTPUT_SPEED_MPS`, the unloaded wheel speed at full output in simulation (4.84 m/s). Actual speed can differ from the reference.
 
 In manual mode, the requested direction and compensated speed display NaN. Only the front-left module receives commands in both modes.
 
