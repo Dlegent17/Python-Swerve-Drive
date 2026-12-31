@@ -12,6 +12,7 @@ from config import timing
 from simulation.drivetrain_sim import DrivetrainSim
 from subsystems.swerve.drivetrain import Drivetrain
 from subsystems.swerve.telemetry import SwerveTelemetry
+from wpimath import Rotation2d, SwerveModuleVelocity
 
 NAMES = ("Front Left", "Front Right", "Back Left", "Back Right")
 
@@ -75,6 +76,25 @@ class SwerveTelemetryTests(unittest.TestCase):
             self.telemetry.update()
         self.assertTrue(math.isnan(self.published("Front Left Speed (m/s)")))
         self.assertTrue(math.isnan(self.published("Front Left Angle (deg)")))
+
+    def test_each_module_publishes_its_own_target(self):
+        targets = ((0.5, 10.0), (1.0, 20.0), (-0.5, -10.0), (-1.0, -20.0))
+        for module, (speed, angle_deg) in zip(self.modules, targets):
+            module.last_target = SwerveModuleVelocity(speed, Rotation2d.from_degrees(angle_deg))
+        self.telemetry.update()
+
+        for name, (speed, angle_deg) in zip(NAMES, targets):
+            with self.subTest(module=name):
+                self.assertAlmostEqual(self.published(f"{name} Target Speed (m/s)"), speed)
+                self.assertAlmostEqual(self.published(f"{name} Target Angle (deg)"), angle_deg)
+
+        # Stopping clears the target, so the old one must not stay on the display.
+        self.drivetrain.stop()
+        self.telemetry.update()
+        for name in NAMES:
+            with self.subTest(stopped_module=name):
+                self.assertTrue(math.isnan(self.published(f"{name} Target Speed (m/s)")))
+                self.assertTrue(math.isnan(self.published(f"{name} Target Angle (deg)")))
 
 
 if __name__ == "__main__":
