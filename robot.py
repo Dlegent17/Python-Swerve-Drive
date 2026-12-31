@@ -186,17 +186,26 @@ class MyRobot(wpilib.TimedRobot):
 
     def _drive_manual(self, forward, left):
         module = self.drivetrain.front_left
+        measured_turns = module.get_steer_angle_turns()
+        if measured_turns is None:
+            # Without a steering angle the wheel could drive in an unknown direction.
+            module.stop()
+            self.steer_target_turns = None
+            self._manual_turning = False
+            self._desired_vel_pub.set(0.0)
+            self._requested_angle_pub.set(math.nan)
+            self._compensated_vel_pub.set(math.nan)
+            return
+
         desired_mps = self.calculate_drive_speed(forward, swerve_config.MAX_DRIVE_SPEED_MPS)
         module.set_drive_velocity_mps(desired_mps)
         self._desired_vel_pub.set(desired_mps)
         self._requested_angle_pub.set(math.nan)
         self._compensated_vel_pub.set(math.nan)
 
-        # Start from the actual module angle on enable or controller reconnection.
+        # Start from the actual module angle on enable, reconnection or encoder recovery.
         if self.steer_target_turns is None:
-            self.steer_target_turns = module.get_steer_angle_turns()
-            if self.steer_target_turns is None:
-                return
+            self.steer_target_turns = measured_turns
         if left != 0.0:
             step_turns = left * driver.STEER_RATE_TURNS_PER_SEC * timing.LOOP_PERIOD_S
             self.steer_target_turns = wrap_turns(self.steer_target_turns + step_turns)

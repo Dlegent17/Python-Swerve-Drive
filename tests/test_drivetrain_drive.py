@@ -178,6 +178,29 @@ class DrivetrainDriveTests(unittest.TestCase):
         with patch.object(self.drivetrain, "gyro", bad_gyro):
             self.assertIsNone(self.drivetrain.get_heading())
 
+    def test_each_module_saves_its_last_target_until_stopped(self):
+        for module in self.modules:
+            self.assertIsNone(module.last_target)
+        self.drive_for(50, 4.0, 0.0, 5.0)
+        for index, module in enumerate(self.modules):
+            with self.subTest(module=index):
+                target = module.last_target
+                self.assertAlmostEqual(target.velocity, module.get_drive_velocity_mps(), delta=0.1)
+                error_deg = target.angle.degrees() - module.get_steer_angle_turns() * 360
+                self.assertAlmostEqual(math.remainder(error_deg, 360), 0, delta=2)
+        self.drivetrain.stop()
+        for module in self.modules:
+            self.assertIsNone(module.last_target)
+
+    def test_failed_command_does_not_leave_a_saved_target(self):
+        module = self.drivetrain.front_left
+        self.drive_for(5, 1.0, 0.0, 0.0)
+        self.assertIsNotNone(module.last_target)
+        with patch.object(module, "set_steer_angle_turns", side_effect=RuntimeError("failed")):
+            with self.assertRaises(RuntimeError):
+                self.drivetrain.drive(1.0, 0.0, 0.0)
+        self.assertIsNone(module.last_target)
+
 
 if __name__ == "__main__":
     unittest.main()

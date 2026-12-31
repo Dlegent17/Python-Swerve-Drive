@@ -1,5 +1,11 @@
 # Progress
 
+## December 31, 2026: saved targets and lost encoder in manual mode
+
+- Each `SwerveModule` now keeps `last_target`, the signed speed and angle it was last commanded through `set_desired_state()`. It is `None` when stopped and in manual front-left mode. Telemetry does not publish it yet.
+- Manual front-left mode now stops the module when the CANcoder reading is lost. It resumes from the measured angle when the reading returns. Four-wheel driving already stopped all modules in this case.
+- All 42 tests passed in simulation, including three new ones.
+
 ## December 31, 2026: position and heading feedback
 
 - Added `SwerveModule.get_position()` (wheel distance in meters and steering angle) and `Drivetrain.get_heading()` (counterclockwise positive). Both return `None` without valid feedback.

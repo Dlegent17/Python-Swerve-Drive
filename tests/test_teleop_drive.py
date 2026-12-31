@@ -101,6 +101,22 @@ class TeleopDriveTests(unittest.TestCase):
             self.tick(50)
         self.assert_wheel_motion(((0.0, 0.0),) * 4)
 
+    def test_manual_mode_stops_without_an_encoder_reading_and_recovers(self):
+        front_left = self.modules[0]
+        self.set_sticks(left_y=-0.5, a_button=True)
+        self.tick(40)
+        self.assert_wheel_motion(((2.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)))
+        with patch.object(front_left, "get_steer_angle_turns", return_value=None):
+            self.tick(50)
+            self.assertAlmostEqual(front_left.get_drive_velocity_mps(), 0.0, delta=0.1)
+            self.assertIsNone(self.robot.steer_target_turns)
+        # Once the reading returns, manual mode holds the measured angle and drives again.
+        self.tick(40)
+        self.assertAlmostEqual(
+            self.robot.steer_target_turns, front_left.get_steer_angle_turns(), delta=0.01
+        )
+        self.assertAlmostEqual(front_left.get_drive_velocity_mps(), 2.0, delta=0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

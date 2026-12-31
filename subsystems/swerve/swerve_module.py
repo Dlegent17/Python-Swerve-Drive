@@ -18,6 +18,8 @@ def _motor_direction(inverted: bool):
 class SwerveModule:
     def __init__(self, module_constants: swerve_config.SwerveModuleConstants, can_bus: CANBus):
         self.constants = module_constants
+        # Last optimized and scaled command from set_desired_state(), or None when stopped.
+        self.last_target: SwerveModuleVelocity | None = None
         self.drive_motor = hardware.TalonFX(module_constants.drive_can_id, can_bus)
         self.steer_motor = hardware.TalonFX(module_constants.steer_can_id, can_bus)
         self.encoder = hardware.CANcoder(module_constants.encoder_can_id, can_bus)
@@ -85,9 +87,11 @@ class SwerveModule:
             # A failed request could leave the previous cycle's output active.
             self.stop()
             raise
+        self.last_target = compensated
         return compensated
 
     def stop(self) -> None:
+        self.last_target = None
         try:
             self.set_drive_output(0.0)
         finally:
